@@ -29,19 +29,29 @@ jobs:
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: webapp/package-lock.json
+          package-manager-cache: false
 
       - name: Set up Go
         uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-          cache: true
-          cache-dependency-path: go.sum
 
       - name: Install Web App dependencies
         working-directory: webapp
-        run: npm ci
+        run: |
+          if [[ -f package-lock.json ]]; then
+            npm ci
+          else
+            npm install --no-package-lock
+          fi
+
+      - name: Resolve Go module dependencies
+        run: |
+          if [[ -f go.sum ]]; then
+            go mod download
+          else
+            go mod tidy
+          fi
 
       - name: Check TypeScript types
         working-directory: webapp
@@ -61,6 +71,7 @@ jobs:
 
           plugin_id="$(jq -r '.id' plugin.json)"
           manifest_version="$(jq -r '.version' plugin.json)"
+          webapp_bundle="$(jq -r '.webapp.bundle_path' plugin.json)"
           make_version="$(sed -n 's/^PLUGIN_VERSION := //p' Makefile)"
           bundle="dist/${plugin_id}-${make_version}.tar.gz"
 
@@ -69,7 +80,7 @@ jobs:
           for entry in \
             "${plugin_id}/plugin.json" \
             "${plugin_id}/server/dist/plugin-linux-amd64" \
-            "${plugin_id}/webapp/dist/main.js"; do
+            "${plugin_id}/${webapp_bundle}"; do
             printf '%s\n' "$entries" | grep -Fxq "$entry"
           done
 

@@ -1,10 +1,7 @@
-.MattermostVoiceMessages-composerBanner {
-  display: flex; justify-content: flex-end; align-items: center; padding: 0 24px 12px 0;
-  background: transparent;
-}
 .MattermostVoiceMessages-composerBanner.is-recorder-open {
   box-sizing: border-box; position: relative; z-index: 100;
-  height: 56px; margin-bottom: -56px;
+  display: flex; justify-content: flex-end; align-items: center;
+  height: 56px; margin-bottom: -56px; padding: 6px 24px 6px 0;
   background: var(--center-channel-bg, #fff);
 }
 .MattermostVoiceMessages-microphoneButton,
@@ -75,3 +72,7 @@
 .MattermostVoiceMessages-error { flex-basis: 100%; margin: 0; color: var(--error-text, #c62828); }
 .MattermostVoiceMessages-post { max-width: 480px; }
 .MattermostVoiceMessages-player { display: block; width: min(100%, 420px); }
+.MattermostVoiceMessages-uploadMethodIcon {
+  display: inline-block; width: 16px; height: 16px; margin: 16px 0;
+  vertical-align: middle;
+}

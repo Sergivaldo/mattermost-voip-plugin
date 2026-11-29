@@ -1,9 +1,10 @@
-import type {ComponentType} from 'react';
+import type {ComponentType, ReactNode} from 'react';
 import type {Channel} from '@mattermost/types/channels';
 import type {Post} from '@mattermost/types/posts';
 
 export interface PluginRegistry {
   registerChannelComposerBannerComponent(component: ComponentType<{channel: Channel}>): string;
+  registerFileUploadMethod(icon: JSX.Element, action: () => void, text: ReactNode): string;
   registerPostTypeComponent(type: string, component: ComponentType<{post: Post}>): string;
   unregisterComponent(id: string): void;
   unregisterPostTypeComponent(id: string): void;
@@ -11,6 +12,9 @@ export interface PluginRegistry {
 
 export interface MattermostStore {
   getState(): {
-    entities?: {general?: {config?: {SiteURL?: string}}};
+    entities?: {
+      general?: {config?: {SiteURL?: string}};
+      channels?: {currentChannelId?: string};
+    };
   };
 }

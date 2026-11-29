@@ -11,8 +11,8 @@ Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componen
 - Empacotamento inicial: Linux/amd64
 - ID provisório: `com.example.mattermost-voice-messages`
 
-## Extensão do composer
-O SDK documenta `registerChannelComposerBannerComponent`, que posiciona o componente acima do campo de mensagem. Não é o mesmo que inserir um botão ao lado dos controles nativos do composer. Não foi usado hack de DOM/CSS. Se a posição literal ao lado dos controles for obrigatória, é necessário confirmar um ponto oficial na versão-alvo ou manter um fork do Web App.
+## Entrada para gravar
+A opção “Mensagem de voz”, com ícone de microfone, aparece no menu de anexos do composer. Ao selecionar, o gravador atual cobre o composer; prévia, descarte e envio mantêm o mesmo fluxo.
 
 `registerPostTypeComponent` é usado para renderizar `custom_voice_message`.
 

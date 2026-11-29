@@ -1,0 +1,83 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+
+	"github.com/mattermost/mattermost/server/public/model"
+	"github.com/mattermost/mattermost/server/public/plugin"
+)
+
+const voicePostType = "custom_voice_message"
+
+type Plugin struct {
+	plugin.MattermostPlugin
+}
+
+type createVoicePostRequest struct {
+	ChannelID string   `json:"channel_id"`
+	FileIDs   []string `json:"file_ids"`
+}
+
+func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/voice-posts" {
+		http.NotFound(w, r)
+		return
+	}
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	userID := r.Header.Get("Mattermost-User-Id")
+	if userID == "" {
+		http.Error(w, "authentication required", http.StatusUnauthorized)
+		return
+	}
+
+	r.Body = http.MaxBytesReader(w, r.Body, 8*1024)
+	defer r.Body.Close()
+
+	var input createVoicePostRequest
+	decoder := json.NewDecoder(r.Body)
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&input); err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+	if input.ChannelID == "" || len(input.FileIDs) != 1 || input.FileIDs[0] == "" {
+		http.Error(w, "channel_id and exactly one file_id are required", http.StatusBadRequest)
+		return
+	}
+
+	fileInfo, appErr := p.API.GetFileInfo(input.FileIDs[0])
+	if appErr != nil || fileInfo == nil {
+		http.Error(w, "audio file not found", http.StatusBadRequest)
+		return
+	}
+	if fileInfo.CreatorId != userID || fileInfo.PostId != "" {
+		http.Error(w, "file cannot be attached by this user", http.StatusForbidden)
+		return
+	}
+	if !strings.HasPrefix(strings.ToLower(fileInfo.MimeType), "audio/") {
+		http.Error(w, "uploaded file is not audio", http.StatusBadRequest)
+		return
+	}
+
+	post, appErr := p.API.CreatePost(&model.Post{
+		UserId: userID, ChannelId: input.ChannelID, Message: "",
+		Type: voicePostType, FileIds: input.FileIDs,
+	})
+	if appErr != nil {
+		http.Error(w, "Mattermost rejected the voice post", http.StatusForbidden)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusCreated)
+	if err := json.NewEncoder(w).Encode(post); err != nil {
+		p.API.LogWarn("failed to encode voice post response", "error", err.Error())
+	}
+}

@@ -61,7 +61,12 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		http.Error(w, "file cannot be attached by this user", http.StatusForbidden)
 		return
 	}
-	if !strings.HasPrefix(strings.ToLower(fileInfo.MimeType), "audio/") {
+	mimeType := strings.ToLower(strings.TrimSpace(fileInfo.MimeType))
+	isAudio := strings.HasPrefix(mimeType, "audio/")
+	// Mattermost may identify an audio-only WebM upload as video/webm because
+	// WebM is a container format that can hold either audio or video.
+	isWebMAudioContainer := mimeType == "video/webm" && strings.EqualFold(fileInfo.Extension, "webm")
+	if !isAudio && !isWebMAudioContainer {
 		http.Error(w, "uploaded file is not audio", http.StatusBadRequest)
 		return
 	}

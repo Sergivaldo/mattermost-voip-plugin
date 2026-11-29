@@ -53,6 +53,10 @@ jobs:
             go mod tidy
           fi
 
+      - name: Run Web App tests
+        working-directory: webapp
+        run: npm test
+
       - name: Check TypeScript types
         working-directory: webapp
         run: npm run check-types

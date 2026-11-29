@@ -20,6 +20,13 @@ type createVoicePostRequest struct {
 	FileIDs   []string `json:"file_ids"`
 }
 
+func newVoicePost(userID, channelID, fileID string) *model.Post {
+	return &model.Post{
+		UserId: userID, ChannelId: channelID, Message: "", Type: voicePostType,
+		Props: map[string]interface{}{"voice_file_id": fileID},
+	}
+}
+
 func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/voice-posts" {
 		http.NotFound(w, r)
@@ -57,8 +64,8 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		http.Error(w, "audio file not found", http.StatusBadRequest)
 		return
 	}
-	if fileInfo.CreatorId != userID || fileInfo.PostId != "" {
-		http.Error(w, "file cannot be attached by this user", http.StatusForbidden)
+	if fileInfo.CreatorId != userID || fileInfo.PostId != "" || fileInfo.ChannelId != input.ChannelID {
+		http.Error(w, "file cannot be used for this voice post", http.StatusForbidden)
 		return
 	}
 	mimeType := strings.ToLower(strings.TrimSpace(fileInfo.MimeType))
@@ -71,10 +78,7 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	post, appErr := p.API.CreatePost(&model.Post{
-		UserId: userID, ChannelId: input.ChannelID, Message: "",
-		Type: voicePostType, FileIds: input.FileIDs,
-	})
+	post, appErr := p.API.CreatePost(newVoicePost(userID, input.ChannelID, input.FileIDs[0]))
 	if appErr != nil {
 		http.Error(w, "Mattermost rejected the voice post", http.StatusForbidden)
 		return

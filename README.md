@@ -33,6 +33,18 @@ O Go é necessário para o fluxo de post customizado deste scaffold porque o sch
 
 O build/instalação real ainda precisa ser validado no ambiente e na versão-alvo. O navegador precisa de HTTPS ou localhost para `getUserMedia`.
 
+### Mattermost local com Docker
+
+O `compose.yaml` inicia Mattermost Team Edition 11.9.2 e PostgreSQL 16 para testes locais. O serviço Mattermost usa `linux/amd64` para funcionar em Macs Apple Silicon via emulação do Docker Desktop. O plugin system e o upload de plugins ficam habilitados para facilitar a instalação do bundle.
+
+```sh
+docker compose up -d
+```
+
+Abra `http://localhost:8065` e crie a conta administradora inicial. Depois de gerar o pacote com `make build`, instale-o pela área de gerenciamento de plugins do Mattermost. Para encerrar o ambiente, use `docker compose down`; os dados ficam em volumes nomeados e continuam disponíveis na próxima inicialização.
+
+Este ambiente é para desenvolvimento e avaliação local.
+
 ## Referências oficiais
 - https://docs.mattermost.com/developers/integrate/reference/webapp
 - https://docs.mattermost.com/developers/integrate/plugins/components/webapp

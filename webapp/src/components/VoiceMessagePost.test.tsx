@@ -1,0 +1,41 @@
+import React from 'react';
+import {cleanup, render, screen} from '@testing-library/react';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import type {Post} from '@mattermost/types/posts';
+import VoiceMessagePost from './VoiceMessagePost';
+
+vi.mock('../api/voiceApi', () => ({
+  getVoiceFileURL: (fileId: string) => `/api/v4/files/${fileId}`,
+}));
+
+afterEach(cleanup);
+
+describe('VoiceMessagePost', () => {
+  it('renders only the audio player when the file ID is stored in post props', () => {
+    const post = {
+      props: {voice_file_id: 'voice-file-1'},
+      file_ids: [],
+      message: '',
+    } as unknown as Post;
+    const {container} = render(<VoiceMessagePost post={post} />);
+
+    expect(screen.getByLabelText('Mensagem de voz').getAttribute('src')).toBe('/api/v4/files/voice-file-1');
+    expect(container.querySelectorAll('audio')).toHaveLength(1);
+    expect(container.textContent).toBe('');
+  });
+
+  it('continues playing messages created with file_ids', () => {
+    const post = {props: {}, file_ids: ['legacy-file-id'], message: ''} as unknown as Post;
+    render(<VoiceMessagePost post={post} />);
+
+    expect(screen.getByLabelText('Mensagem de voz').getAttribute('src')).toBe('/api/v4/files/legacy-file-id');
+  });
+
+  it('shows the unavailable state if the post has no audio file ID', () => {
+    const post = {props: {}, file_ids: [], message: ''} as unknown as Post;
+    render(<VoiceMessagePost post={post} />);
+
+    expect(screen.getByText('Áudio indisponível.')).toBeTruthy();
+    expect(screen.queryByLabelText('Mensagem de voz')).toBeNull();
+  });
+});

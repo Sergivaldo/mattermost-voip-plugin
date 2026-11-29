@@ -1,0 +1,63 @@
+import {Client4} from 'mattermost-redux/client';
+import {PLUGIN_ID} from '../manifest';
+
+interface UploadResponse {
+  file_infos?: Array<{id: string}>;
+}
+
+let sitePath = '';
+
+export function configureSiteURL(siteURL?: string): void {
+  if (!siteURL) {
+    sitePath = '';
+    return;
+  }
+  try {
+    sitePath = new URL(siteURL).pathname.replace(/\/$/, '');
+  } catch {
+    sitePath = '';
+  }
+}
+
+function path(urlPath: string): string {
+  return `${sitePath}${urlPath}`;
+}
+
+function extensionForMimeType(mimeType: string): string {
+  const value = mimeType.toLowerCase();
+  if (value.includes('ogg')) return 'ogg';
+  if (value.includes('mp4')) return 'm4a';
+  return 'webm';
+}
+
+async function responseError(response: Response): Promise<string> {
+  const body = await response.json().catch(() => null) as {message?: string; error?: string} | null;
+  return body?.message || body?.error || `Request failed (${response.status})`;
+}
+
+export async function sendVoiceMessage(channelId: string, audio: Blob): Promise<void> {
+  const form = new FormData();
+  form.append('channel_id', channelId);
+  form.append('files', audio, `voice-message-${Date.now()}.${extensionForMimeType(audio.type)}`);
+
+  const upload = await fetch(path('/api/v4/files'), Client4.getOptions({
+    method: 'post',
+    body: form
+  }));
+  if (!upload.ok) throw new Error(await responseError(upload));
+
+  const body = await upload.json() as UploadResponse;
+  const fileId = body.file_infos?.[0]?.id;
+  if (!fileId) throw new Error('Mattermost did not return an uploaded file ID.');
+
+  const createPost = await fetch(path(`/plugins/${PLUGIN_ID}/voice-posts`), Client4.getOptions({
+    method: 'post',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({channel_id: channelId, file_ids: [fileId]})
+  }));
+  if (!createPost.ok) throw new Error(await responseError(createPost));
+}
+
+export function getVoiceFileURL(fileId: string): string {
+  return path(`/api/v4/files/${encodeURIComponent(fileId)}`);
+}

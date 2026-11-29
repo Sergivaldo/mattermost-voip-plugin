@@ -53,6 +53,9 @@ jobs:
             go mod tidy
           fi
 
+      - name: Run Go server tests
+        run: go test ./...
+
       - name: Run Web App tests
         working-directory: webapp
         run: npm test

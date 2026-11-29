@@ -1,0 +1,42 @@
+# Mattermost Voice Messages — scaffold inicial
+
+Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
+
+## Premissas iniciais
+- Mattermost Server mínimo: 11.7.0 (ajustar à versão real)
+- Pacotes Mattermost: 11.9.0
+- React: 18.2.0
+- Node: 24.13.1 (`.nvmrc`)
+- Go: 1.26.10
+- Empacotamento inicial: Linux/amd64
+- ID provisório: `com.example.mattermost-voice-messages`
+
+## Extensão do composer
+O SDK documenta `registerChannelComposerBannerComponent`, que posiciona o componente acima do campo de mensagem. Não é o mesmo que inserir um botão ao lado dos controles nativos do composer. Não foi usado hack de DOM/CSS. Se a posição literal ao lado dos controles for obrigatória, é necessário confirmar um ponto oficial na versão-alvo ou manter um fork do Web App.
+
+`registerPostTypeComponent` é usado para renderizar `custom_voice_message`.
+
+## Fluxo
+1. O browser grava com `getUserMedia` e `MediaRecorder`.
+2. O usuário pode pré-visualizar, descartar ou enviar.
+3. O browser faz upload em `POST /api/v4/files`.
+4. O endpoint do plugin Go valida o arquivo e cria um post customizado usando `p.API.CreatePost`.
+5. O Web App renderiza o player React.
+
+O Go é necessário para o fluxo de post customizado deste scaffold porque o schema público de `POST /api/v4/posts` não documenta `type` como campo de entrada. Sem Go, adapte para post normal com anexo; o renderer customizado não será acionado.
+
+## Desenvolvimento
+1. Troque o ID provisório em `plugin.json` e `webapp/src/manifest.ts`.
+2. Na pasta `webapp`: `npm install`, `npm run check-types`, `npm run build`.
+3. Na raiz: `make build`.
+4. Instale o `.tar.gz` de `dist/` em um servidor Mattermost de desenvolvimento.
+
+O build/instalação real ainda precisa ser validado no ambiente e na versão-alvo. O navegador precisa de HTTPS ou localhost para `getUserMedia`.
+
+## Referências oficiais
+- https://docs.mattermost.com/developers/integrate/reference/webapp
+- https://docs.mattermost.com/developers/integrate/plugins/components/webapp
+- https://docs.mattermost.com/developers/integrate/reference/server
+- https://docs.mattermost.com/api/reference/upload-file
+- https://docs.mattermost.com/api/reference/create-post
+- https://github.com/mattermost/mattermost-plugin-starter-template

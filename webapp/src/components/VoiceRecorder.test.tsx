@@ -1,0 +1,165 @@
+import React from 'react';
+import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {readFileSync} from 'node:fs';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
+import type {Channel} from '@mattermost/types/channels';
+import VoiceComposerBanner from './VoiceComposerBanner';
+import {sendVoiceMessage} from '../api/voiceApi';
+
+vi.mock('../api/voiceApi', () => ({sendVoiceMessage: vi.fn()}));
+
+class MockMediaRecorder {
+  static isTypeSupported = vi.fn(() => true);
+  static emitAudio = true;
+  static instance: MockMediaRecorder;
+  readonly mimeType = 'audio/webm;codecs=opus';
+  state: RecordingState = 'inactive';
+  ondataavailable: ((event: BlobEvent) => void) | null = null;
+  onerror: ((event: Event) => void) | null = null;
+  onstop: ((event: Event) => void) | null = null;
+
+  constructor() {
+    MockMediaRecorder.instance = this;
+  }
+
+  start(): void {
+    this.state = 'recording';
+  }
+
+  stop(): void {
+    this.state = 'inactive';
+    if (MockMediaRecorder.emitAudio) {
+      this.ondataavailable?.({data: new Blob(['voice sample'], {type: this.mimeType})} as BlobEvent);
+    }
+    this.onstop?.(new Event('stop'));
+  }
+}
+
+const sendVoiceMessageMock = vi.mocked(sendVoiceMessage);
+
+function setupMedia(): {getUserMedia: ReturnType<typeof vi.fn>; stopTrack: ReturnType<typeof vi.fn>} {
+  const stopTrack = vi.fn();
+  const stream = {getTracks: () => [{stop: stopTrack}]} as unknown as MediaStream;
+  const getUserMedia = vi.fn().mockResolvedValue(stream);
+  Object.defineProperty(navigator, 'mediaDevices', {configurable: true, value: {getUserMedia}});
+  Object.defineProperty(globalThis, 'MediaRecorder', {configurable: true, value: MockMediaRecorder});
+  Object.defineProperty(window, 'isSecureContext', {configurable: true, value: true});
+  Object.defineProperty(URL, 'createObjectURL', {configurable: true, value: vi.fn(() => 'blob:voice-preview')});
+  Object.defineProperty(URL, 'revokeObjectURL', {configurable: true, value: vi.fn()});
+  return {getUserMedia, stopTrack};
+}
+
+async function startFromMicrophone(): Promise<void> {
+  fireEvent.click(screen.getByRole('button', {name: 'Gravar mensagem de voz'}));
+  await screen.findByRole('button', {name: 'Parar gravação'});
+}
+
+describe('VoiceComposerBanner recorder flow', () => {
+  let getUserMedia: ReturnType<typeof vi.fn>;
+  let stopTrack: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    ({getUserMedia, stopTrack} = setupMedia());
+    MockMediaRecorder.emitAudio = true;
+    sendVoiceMessageMock.mockResolvedValue(undefined);
+  });
+
+  afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+  });
+
+  it('starts recording immediately after clicking the microphone and advances the timer', async () => {
+    vi.useFakeTimers();
+    render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    fireEvent.click(screen.getByRole('button', {name: 'Gravar mensagem de voz'}));
+
+    await act(async () => { await Promise.resolve(); });
+    expect(getUserMedia).toHaveBeenCalledWith({audio: true});
+    expect(screen.getByRole('button', {name: 'Parar gravação'})).toBeTruthy();
+    expect(screen.getByText('00:00')).toBeTruthy();
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
+    expect(screen.getByText('00:01')).toBeTruthy();
+  });
+
+  it('shows an audio preview after stop and sends it when requested', async () => {
+    const {container} = render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+    fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
+
+    const audio = await screen.findByLabelText('Prévia da mensagem de voz') as HTMLAudioElement;
+    expect(audio.src).toBe('blob:voice-preview');
+    expect(screen.getByRole('button', {name: 'Enviar áudio'})).toBeTruthy();
+    expect(container.querySelector('.MattermostVoiceMessages-composerBanner')?.classList.contains('is-recorder-open')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', {name: 'Enviar áudio'}));
+    await waitFor(() => expect(sendVoiceMessageMock).toHaveBeenCalledWith('channel-1', expect.any(Blob)));
+    expect(await screen.findByRole('button', {name: 'Gravar mensagem de voz'})).toBeTruthy();
+  });
+
+  it('discards a recording and stops its microphone tracks', async () => {
+    render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+    fireEvent.click(screen.getByRole('button', {name: 'Apagar gravação'}));
+
+    expect(await screen.findByRole('button', {name: 'Gravar mensagem de voz'})).toBeTruthy();
+    expect(stopTrack).toHaveBeenCalledOnce();
+    expect(sendVoiceMessageMock).not.toHaveBeenCalled();
+  });
+
+  it('shows an error when stopping yields no audio data', async () => {
+    MockMediaRecorder.emitAudio = false;
+    render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+    fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Nenhum áudio foi capturado');
+    expect(sendVoiceMessageMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the preview available and reports a failed upload', async () => {
+    sendVoiceMessageMock.mockRejectedValueOnce(new Error('Falha de rede'));
+    render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+    fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
+    await screen.findByLabelText('Prévia da mensagem de voz');
+    fireEvent.click(screen.getByRole('button', {name: 'Enviar áudio'}));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Falha de rede');
+    expect(screen.getByLabelText('Prévia da mensagem de voz')).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Enviar áudio'})).toBeTruthy();
+  });
+
+  it('reports a microphone permission error with a retry action', async () => {
+    getUserMedia.mockRejectedValueOnce(new Error('Permissão negada'));
+    render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    fireEvent.click(screen.getByRole('button', {name: 'Gravar mensagem de voz'}));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain('Permissão negada');
+    expect(screen.getByRole('button', {name: 'Tentar novamente'})).toBeTruthy();
+  });
+
+  it('keeps recorder controls grouped and the recording and preview rows the same height', async () => {
+    const {container} = render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+    const controls = container.querySelector('.MattermostVoiceMessages-recorderControls') as HTMLElement;
+    expect(controls.querySelector('.MattermostVoiceMessages-deleteButton')).toBeTruthy();
+    expect(controls.querySelector('.MattermostVoiceMessages-stopButton')).toBeTruthy();
+    expect(controls.classList.contains('MattermostVoiceMessages-recorderControls')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
+    await screen.findByLabelText('Prévia da mensagem de voz');
+    const previewControls = container.querySelector('.MattermostVoiceMessages-recorderControls') as HTMLElement;
+    expect(previewControls.querySelector('.MattermostVoiceMessages-deleteButton')).toBeTruthy();
+    expect(previewControls.querySelector('.MattermostVoiceMessages-sendButton')).toBeTruthy();
+
+    const styles = readFileSync('src/styles/voice-message.css', 'utf8');
+    expect(styles).toMatch(/\.MattermostVoiceMessages-recorderControls\s*\{[^}]*margin-left:\s*auto/s);
+    expect(styles).toMatch(/\.MattermostVoiceMessages-recorder\.is-recording,[\s\S]*?height:\s*44px/);
+    expect(styles).toMatch(/\.MattermostVoiceMessages-recorder\.is-preview\s*\{[^}]*height:\s*44px/s);
+  });
+});

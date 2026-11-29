@@ -3,7 +3,8 @@
   "scripts": {
     "build": "webpack --mode=production",
     "debug": "webpack --mode=development",
-    "check-types": "tsc --noEmit"
+    "check-types": "tsc --noEmit",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@babel/core": "7.29.7",
@@ -11,16 +12,20 @@
     "@babel/preset-react": "7.29.7",
     "@babel/preset-typescript": "7.29.7",
     "@mattermost/types": "11.9.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.13",
     "@types/react": "18.2.64",
     "@types/react-dom": "18.2.25",
     "babel-loader": "10.1.1",
     "css-loader": "7.1.2",
+    "jsdom": "^31.0.1",
+    "react": "18.2.0",
+    "react-dom": "18.2.0",
     "style-loader": "4.0.0",
     "typescript": "5.6.3",
+    "vitest": "^5.1.2",
     "webpack": "5.112.2",
-    "webpack-cli": "6.0.1",
-    "react": "18.2.0",
-    "react-dom": "18.2.0"
+    "webpack-cli": "6.0.1"
   },
   "dependencies": {
     "mattermost-redux": "11.9.0"

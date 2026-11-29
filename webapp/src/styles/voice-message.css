@@ -1,5 +1,11 @@
 .MattermostVoiceMessages-composerBanner {
-  display: flex; justify-content: flex-end; align-items: center; padding: 0 8px 8px;
+  display: flex; justify-content: flex-end; align-items: center; padding: 0 24px 12px 0;
+  background: transparent;
+}
+.MattermostVoiceMessages-composerBanner.is-recorder-open {
+  box-sizing: border-box; position: relative; z-index: 100;
+  height: 56px; margin-bottom: -56px;
+  background: var(--center-channel-bg, #fff);
 }
 .MattermostVoiceMessages-microphoneButton,
 .MattermostVoiceMessages-recorder button {
@@ -8,10 +14,64 @@
   border-radius: 4px; background: var(--center-channel-bg, #fff);
   color: var(--center-channel-color, #222); cursor: pointer; font: inherit;
 }
+.MattermostVoiceMessages-microphoneButton {
+  width: 36px; height: 36px; justify-content: center; padding: 0;
+  border: 1px solid color-mix(in srgb, var(--center-channel-color, #222) 22%, transparent);
+  border-radius: var(--button-border-radius, 4px);
+  background: var(--center-channel-bg, #fff); color: var(--center-channel-color, #222);
+}
+.MattermostVoiceMessages-microphoneButton:hover {
+  border-color: var(--button-bg, #166de0);
+  background: var(--button-bg, #166de0); color: var(--button-color, #fff);
+}
+.MattermostVoiceMessages-microphoneButton svg { width: 20px; height: 20px; }
 .MattermostVoiceMessages-recorder {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%;
+  box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; min-height: 44px;
   color: var(--center-channel-color, #222);
 }
+.MattermostVoiceMessages-recorderControls {
+  box-sizing: border-box; display: flex; align-items: center; gap: 12px;
+  width: max-content; max-width: 100%; height: 44px; margin-left: auto;
+}
+.MattermostVoiceMessages-recorder.is-recording,
+.MattermostVoiceMessages-recorder.is-preview {
+  height: 44px; min-height: 44px; flex-wrap: nowrap;
+}
+.MattermostVoiceMessages-recorder button { flex: 0 0 auto; }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-deleteButton {
+  width: 36px; height: 36px; justify-content: center; padding: 0; border: 0;
+  background: transparent; color: var(--center-channel-color, #ddd);
+}
+.MattermostVoiceMessages-deleteButton:hover { background: transparent; color: var(--error-text, #e64b4b); }
+.MattermostVoiceMessages-deleteButton svg,
+.MattermostVoiceMessages-stopButton svg,
+.MattermostVoiceMessages-sendButton svg { width: 20px; height: 20px; }
+.MattermostVoiceMessages-recordingDot { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 50%; background: #e65362; }
+.MattermostVoiceMessages-timer { min-width: 46px; font-variant-numeric: tabular-nums; }
+.MattermostVoiceMessages-waveform {
+  display: flex; flex: 0 1 420px; width: 420px; min-width: 20px; max-width: 420px; height: 28px; align-items: center;
+  justify-content: center; gap: 3px; overflow: hidden;
+}
+.MattermostVoiceMessages-waveform i {
+  display: block; flex: 1 1 2px; max-width: 4px; height: var(--bar-height); border-radius: 3px;
+  background: var(--center-channel-color, #aaa); opacity: .65; animation: MattermostVoiceMessages-wave 650ms ease-in-out infinite alternate;
+}
+.MattermostVoiceMessages-waveform i:nth-child(3n) { animation-delay: -350ms; }
+.MattermostVoiceMessages-waveform i:nth-child(4n) { animation-delay: -150ms; }
+@keyframes MattermostVoiceMessages-wave { from { transform: scaleY(.55); } to { transform: scaleY(1); } }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-stopButton,
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton {
+  min-width: 36px; width: 36px; height: 36px; justify-content: center; padding: 0;
+  border: 0; border-radius: var(--button-border-radius, 4px);
+  background: var(--button-bg, #166de0); color: var(--button-color, #fff);
+}
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-stopButton { background: #e65362; }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-stopButton:hover { background: #c83e4d; }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton:hover { background: var(--button-bg-hover, #145dbd); }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-preview { flex: 0 1 420px; width: 420px; min-width: 0; max-width: 420px; height: 36px; }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton { border-radius: var(--button-border-radius, 4px); background: var(--button-bg, #166de0); }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton:hover { background: var(--button-bg-hover, #145dbd); }
+.MattermostVoiceMessages-sending { margin-left: auto; }
 .MattermostVoiceMessages-error { flex-basis: 100%; margin: 0; color: var(--error-text, #c62828); }
 .MattermostVoiceMessages-post { max-width: 480px; }
 .MattermostVoiceMessages-player { display: block; width: min(100%, 420px); }

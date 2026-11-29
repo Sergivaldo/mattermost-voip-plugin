@@ -1,0 +1,6 @@
+node_modules/
+webapp/dist/
+server/dist/
+dist/
+*.log
+.DS_Store

@@ -31,8 +31,13 @@ function extensionForMimeType(mimeType: string): string {
 }
 
 async function responseError(response: Response): Promise<string> {
-  const body = await response.json().catch(() => null) as {message?: string; error?: string} | null;
-  return body?.message || body?.error || `Request failed (${response.status})`;
+  const text = await response.text().catch(() => '');
+  try {
+    const body = JSON.parse(text) as {message?: string; error?: string};
+    return body.message || body.error || text || `Request failed (${response.status})`;
+  } catch {
+    return text.trim() || `Request failed (${response.status})`;
+  }
 }
 
 export async function sendVoiceMessage(channelId: string, audio: Blob): Promise<void> {

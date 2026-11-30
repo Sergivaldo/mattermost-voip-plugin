@@ -11,6 +11,7 @@ export default class VoiceAudioPlayerController {
   private waveformRequested = false;
   private generation = 0;
   private objectURL: string | null = null;
+  private requestController: AbortController | null = null;
   private disposed = false;
 
   constructor(
@@ -45,7 +46,8 @@ export default class VoiceAudioPlayerController {
     try {
       let blob = this.audioBlob;
       if (!blob) {
-        const response = await fetch(this.src, Client4.getOptions({method: 'get'}));
+        this.requestController = new AbortController();
+        const response = await fetch(this.src, Client4.getOptions({method: 'get', signal: this.requestController.signal}));
         if (!response.ok) throw new Error('Audio request failed');
         blob = await response.blob();
       }
@@ -90,6 +92,8 @@ export default class VoiceAudioPlayerController {
   dispose(): void {
     this.disposed = true;
     this.generation += 1;
+    this.requestController?.abort();
+    this.requestController = null;
     if (activeAudio === this.audio()) activeAudio = null;
     if (this.objectURL) URL.revokeObjectURL(this.objectURL);
     this.objectURL = null;

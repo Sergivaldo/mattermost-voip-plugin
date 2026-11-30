@@ -80,6 +80,20 @@ describe('VoiceAudioPlayer', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it('cancels an in-flight audio download when the player is removed', () => {
+    let requestSignal: AbortSignal | undefined;
+    vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      requestSignal = init?.signal as AbortSignal;
+      return new Promise<Response>(() => undefined);
+    }));
+    const {unmount} = render(<VoiceAudioPlayer src="/api/v4/files/file-2" ariaLabel="Mensagem recebida" />);
+    fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
+
+    unmount();
+
+    expect(requestSignal?.aborted).toBe(true);
+  });
+
   it('shows loading while audio is fetched and clears it when playback begins', async () => {
     let resolveFetch!: (response: Response) => void;
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { resolveFetch = resolve; })));

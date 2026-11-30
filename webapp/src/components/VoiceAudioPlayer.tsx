@@ -6,6 +6,7 @@ import {formatTime} from '../utils/DateTimeUtils';
 import {readAudioMetadata} from '../utils/AudioMetadata';
 
 const barCount = 48;
+let activeAudio: HTMLAudioElement | null = null;
 
 export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDuration, storedWaveform}: {src: string; ariaLabel: string; audioBlob?: Blob; storedDuration?: number; storedWaveform?: number[]}): JSX.Element {
   const audio = useRef<HTMLAudioElement>(null);
@@ -121,7 +122,17 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
         onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
         onDurationChange={(event) => setDuration(event.currentTarget.duration)}
         onTimeUpdate={(event) => updateCurrentTime(event.currentTarget.currentTime)}
-        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+        onPlay={(event) => {
+          if (activeAudio && activeAudio !== event.currentTarget) activeAudio.pause();
+          activeAudio = event.currentTarget;
+          setPlaying(true);
+        }} onPause={(event) => {
+          if (activeAudio === event.currentTarget) activeAudio = null;
+          setPlaying(false);
+        }} onEnded={(event) => {
+          if (activeAudio === event.currentTarget) activeAudio = null;
+          setPlaying(false);
+        }} />
       <PlayAudioButton playing={playing} onClick={togglePlayback} />
       <div ref={waveform} className="MattermostVoiceMessages-waveform MattermostVoiceMessages-messageWaveform"
         role="slider" tabIndex={0} aria-label="Progresso do áudio" aria-valuemin={0} aria-valuemax={Math.floor(duration)} aria-valuenow={Math.floor(currentTime.current)}

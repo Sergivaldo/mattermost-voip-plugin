@@ -2,6 +2,9 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
+## Novidades da versão 0.3.5
+- Lógica de reprodução e gerenciamento da fonte de áudio encapsulados no controller do player.
+
 ## Novidades da versão 0.3.4
 - Barra de progresso do player extraída para um componente reutilizável.
 

@@ -1,4 +1,5 @@
 const waveformBars = 48;
+const waveformSampleRate = 4_000;
 
 export interface AudioMetadata {
   duration: number;
@@ -12,7 +13,13 @@ export function waveformToHeights(waveform: number[]): number[] {
 }
 
 async function decodeAudioMetadata(blob: Blob): Promise<AudioMetadata> {
-  const context = new AudioContext();
+  let context: AudioContext;
+  try {
+    // The waveform only needs 48 broad peaks, so retain far fewer decoded samples.
+    context = new AudioContext({sampleRate: waveformSampleRate});
+  } catch {
+    context = new AudioContext();
+  }
   try {
     const decoded = await context.decodeAudioData(await blob.arrayBuffer());
     const peaks = Array.from({length: waveformBars}, (_, barIndex) => {

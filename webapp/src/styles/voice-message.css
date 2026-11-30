@@ -83,7 +83,7 @@
 .MattermostVoiceMessages-post { max-width: 480px; }
 .MattermostVoiceMessages-messagePlayer {
   display: flex; align-items: center; gap: 10px; width: min(100%, 420px); min-height: 44px;
-  box-sizing: border-box; padding: 6px 10px; border-radius: 22px;
+  box-sizing: border-box; padding: 6px 10px; border-radius: var(--button-border-radius, 4px);
   background: color-mix(in srgb, var(--center-channel-color, #222) 8%, var(--center-channel-bg, #fff));
   color: var(--center-channel-color, #222);
 }

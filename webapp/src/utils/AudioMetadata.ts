@@ -5,6 +5,10 @@ export interface AudioMetadata {
   waveform: number[];
 }
 
+export function waveformToHeights(waveform: number[]): number[] {
+  return waveform.map((value) => Math.max(4, Math.round(value / 255 * 28)));
+}
+
 export async function readAudioMetadata(blob: Blob): Promise<AudioMetadata> {
   const context = new AudioContext();
   try {

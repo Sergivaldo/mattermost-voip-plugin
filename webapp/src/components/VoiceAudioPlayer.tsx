@@ -1,9 +1,9 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Client4} from 'mattermost-redux/client';
 import {PlayAudioButton} from './IconButtons';
 import {DownloadIcon} from './icons';
 import {formatTime} from '../utils/DateTimeUtils';
-import {readAudioMetadata} from '../utils/AudioMetadata';
+import {readAudioMetadata, waveformToHeights} from '../utils/AudioMetadata';
+import VoiceAudioPlayerController from './VoiceAudioPlayerController';
 import VoicePlayerProgressBar from './VoicePlayerProgressBar';
 
 const barCount = 48;
@@ -11,9 +11,7 @@ const barCount = 48;
 export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDuration, storedWaveform}: {src: string; ariaLabel: string; audioBlob?: Blob; storedDuration?: number; storedWaveform?: number[]}): JSX.Element {
   const audio = useRef<HTMLAudioElement>(null);
   const [currentTime, setCurrentTime] = useState(0);
-  const waveformRequested = useRef(false);
-  const sourceGeneration = useRef(0);
-  const objectURL = useRef<string | null>(null);
+  const controller = useRef<VoiceAudioPlayerController | null>(null);
   const [waveformHeights, setWaveformHeights] = useState<number[]>(storedWaveform?.length === barCount ? storedWaveform : []);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -23,21 +21,25 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   const speed = [1, 1.5, 2][speedIndex];
 
   useEffect(() => {
-    sourceGeneration.current += 1;
-    waveformRequested.current = false;
     setCurrentTime(0);
     setDuration(storedDuration && storedDuration > 0 ? storedDuration : 0);
     setPlaying(false);
     setLoading(false);
     setError(false);
-    setWaveformHeights(storedWaveform?.length === barCount ? storedWaveform.map((value) => Math.max(4, Math.round(value / 255 * 28))) : []);
-    if (objectURL.current) URL.revokeObjectURL(objectURL.current);
-    objectURL.current = null;
-    return () => {
-      if (objectURL.current) URL.revokeObjectURL(objectURL.current);
-      objectURL.current = null;
-    };
+    setWaveformHeights(storedWaveform?.length === barCount ? waveformToHeights(storedWaveform) : []);
   }, [src, audioBlob, storedDuration, storedWaveform]);
+
+  useEffect(() => {
+    const instance = new VoiceAudioPlayerController(src, audioBlob, () => audio.current, (status) => {
+      setLoading(status.loading);
+      setError(status.error);
+    }, setWaveformHeights);
+    controller.current = instance;
+    return () => {
+      instance.dispose();
+      controller.current = null;
+    };
+  }, [src, audioBlob]);
 
   useEffect(() => {
     if (!audioBlob || storedWaveform?.length === barCount) return;
@@ -45,65 +47,24 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
     void readAudioMetadata(audioBlob).then((metadata) => {
       if (cancelled) return;
       if (!storedDuration && Number.isFinite(metadata.duration) && metadata.duration > 0) setDuration(metadata.duration);
-      setWaveformHeights(metadata.waveform.map((value) => Math.max(4, Math.round(value / 255 * 28))));
+      setWaveformHeights(waveformToHeights(metadata.waveform));
     }).catch(() => undefined);
     return () => { cancelled = true; };
   }, [audioBlob, storedDuration, storedWaveform]);
 
-  async function loadAndPlay(): Promise<void> {
-    if (!audio.current || waveformRequested.current) return;
-    waveformRequested.current = true;
-    setLoading(true);
-    setError(false);
-    const generation = sourceGeneration.current;
-    try {
-      let blob = audioBlob;
-      if (!blob) {
-        const response = await fetch(src, Client4.getOptions({method: 'get'}));
-        if (!response.ok) throw new Error('Não foi possível carregar o áudio.');
-        blob = await response.blob();
-      }
-      if (generation !== sourceGeneration.current || !audio.current) return;
-      const waveform = waveformHeights.length ? Promise.resolve(waveformHeights) : readAudioMetadata(blob).then((metadata) => metadata.waveform.map((value) => Math.max(4, Math.round(value / 255 * 28)))).catch(() => [] as number[]);
-      if (!audioBlob) {
-        objectURL.current = URL.createObjectURL(blob);
-        audio.current.src = objectURL.current;
-        audio.current.load();
-      }
-      await audio.current.play();
-      if (generation === sourceGeneration.current) setLoading(false);
-      const heights = await waveform;
-      if (generation === sourceGeneration.current) setWaveformHeights(heights);
-    } catch {
-      if (generation === sourceGeneration.current) {
-        waveformRequested.current = false;
-        setLoading(false);
-        setError(true);
-        setWaveformHeights([]);
-      }
-    }
-  }
-
   function togglePlayback(): void {
     if (!audio.current) return;
-    if (audio.current.paused) {
-      if (!waveformRequested.current) void loadAndPlay();
-      else if (audio.current.src) {
-        setError(false);
-        setLoading(true);
-        void audio.current.play().then(() => setLoading(false)).catch(() => { setLoading(false); setError(true); });
-      }
-    } else {
-      audio.current.pause();
-    }
+    if (audio.current.paused) void controller.current?.play(waveformHeights, async (blob) => {
+      const metadata = await readAudioMetadata(blob);
+      return waveformToHeights(metadata.waveform);
+    }).catch(() => undefined);
+    else controller.current?.pause();
   }
   function seek(seconds: number): void {
     if (audio.current) audio.current.currentTime = seconds;
   }
   function changeSpeed(): void {
-    const nextIndex = (speedIndex + 1) % 3;
-    setSpeedIndex(nextIndex);
-    if (audio.current) audio.current.playbackRate = [1, 1.5, 2][nextIndex];
+    setSpeedIndex(controller.current?.changeSpeed(audio.current, speedIndex) ?? speedIndex);
   }
 
   function updateCurrentTime(value: number): void {
@@ -116,7 +77,9 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
         onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
         onDurationChange={(event) => setDuration(event.currentTarget.duration)}
         onTimeUpdate={(event) => updateCurrentTime(event.currentTarget.currentTime)}
-        onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
+        onPlay={(event) => { controller.current?.onPlay(event.currentTarget); setPlaying(true); }}
+        onPause={(event) => { controller.current?.onPause(event.currentTarget); setPlaying(false); }}
+        onEnded={(event) => { controller.current?.onPause(event.currentTarget); setPlaying(false); }} />
       <PlayAudioButton playing={playing} onClick={togglePlayback} />
       {loading && <span className="MattermostVoiceMessages-playerLoading" role="status">Carregando áudio…</span>}
       {error && <span className="MattermostVoiceMessages-playerError" role="alert">Não foi possível reproduzir o áudio. Tente novamente.</span>}

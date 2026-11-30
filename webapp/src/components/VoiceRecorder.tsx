@@ -1,5 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {sendVoiceMessage} from '../api/voiceApi';
+import VoiceAudioPlayer from './VoiceAudioPlayer';
 
 type Status = 'starting' | 'recording' | 'preview' | 'sending';
 const mimeTypes = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
@@ -13,20 +14,6 @@ interface Props {
 function StopIcon(): JSX.Element {
   return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
     <rect x="4" y="4" width="16" height="16" rx="2" />
-  </svg>;
-}
-
-function TrashIcon(): JSX.Element {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3 6h18" /><path d="M8 6V4h8v2" /><path d="m19 6-1 14H6L5 6" />
-    <path d="M10 11v6M14 11v6" />
-  </svg>;
-}
-
-function SendIcon(): JSX.Element {
-  return <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M3.714 3.048a.498.498 0 0 0-.683.627l2.843 7.627a2 2 0 0 1 0 1.396l-2.842 7.627a.498.498 0 0 0 .682.627l18-8.5a.5.5 0 0 0 0-.904z" />
-    <path d="M6 12h16" />
   </svg>;
 }
 
@@ -145,7 +132,7 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
       {status === 'recording' && <>
         <div className="MattermostVoiceMessages-recorderControls">
           <button type="button" className="MattermostVoiceMessages-deleteButton" aria-label="Apagar gravação" onClick={onCancel}>
-            <TrashIcon />
+            <i className="icon icon-trash-can-outline" aria-hidden="true" />
           </button>
           <span className="MattermostVoiceMessages-recordingDot" aria-hidden="true" />
           <time className="MattermostVoiceMessages-timer">{formatTime(elapsed)}</time>
@@ -158,20 +145,20 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
         </div>
       </>}
       {status === 'starting' && <div className="MattermostVoiceMessages-recorderControls">
-        <button type="button" className="MattermostVoiceMessages-deleteButton" aria-label="Cancelar gravação" onClick={onCancel}><TrashIcon /></button>
+        <button type="button" className="MattermostVoiceMessages-deleteButton" aria-label="Cancelar gravação" onClick={onCancel}><i className="icon icon-trash-can-outline" aria-hidden="true" /></button>
         <span className="MattermostVoiceMessages-sending">Aguardando o microfone…</span>
       </div>}
       {status === 'preview' && <>
         <div className="MattermostVoiceMessages-recorderControls">
-          <button type="button" className="MattermostVoiceMessages-deleteButton" aria-label="Apagar gravação" onClick={onCancel}><TrashIcon /></button>
-          {previewURL && <audio className="MattermostVoiceMessages-preview" controls preload="metadata" src={previewURL} aria-label="Prévia da mensagem de voz" />}
+          <button type="button" className="MattermostVoiceMessages-deleteButton" aria-label="Apagar gravação" onClick={onCancel}><i className="icon icon-trash-can-outline" aria-hidden="true" /></button>
+          {previewURL && <VoiceAudioPlayer src={previewURL} ariaLabel="Prévia da mensagem de voz" />}
           <button type="button" className="MattermostVoiceMessages-sendButton" onClick={() => void send()} disabled={!blob} aria-label="Enviar áudio">
-            <SendIcon />
+            <i className="icon icon-send" aria-hidden="true" />
           </button>
         </div>
       </>}
       {status === 'sending' && <div className="MattermostVoiceMessages-recorderControls">
-        <button type="button" className="MattermostVoiceMessages-deleteButton" aria-label="Cancelar envio" onClick={onCancel}><TrashIcon /></button>
+        <button type="button" className="MattermostVoiceMessages-deleteButton" aria-label="Cancelar envio" onClick={onCancel}><i className="icon icon-trash-can-outline" aria-hidden="true" /></button>
         <span className="MattermostVoiceMessages-sending">Enviando áudio…</span>
       </div>}
       {error && <p className="MattermostVoiceMessages-error" role="alert">{error}<button type="button" onClick={() => void start()}>Tentar novamente</button></p>}

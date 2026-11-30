@@ -40,9 +40,9 @@
   background: transparent; color: var(--center-channel-color, #ddd);
 }
 .MattermostVoiceMessages-deleteButton:hover { background: transparent; color: var(--error-text, #e64b4b); }
-.MattermostVoiceMessages-deleteButton svg,
-.MattermostVoiceMessages-stopButton svg,
-.MattermostVoiceMessages-sendButton svg { width: 20px; height: 20px; }
+.MattermostVoiceMessages-stopButton svg { width: 20px; height: 20px; }
+.MattermostVoiceMessages-deleteButton .icon { font-size: 20px; line-height: 1; }
+.MattermostVoiceMessages-sendButton .icon { font-size: 18px; line-height: 1; }
 .MattermostVoiceMessages-recordingDot { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 50%; background: #e65362; }
 .MattermostVoiceMessages-timer { min-width: 46px; font-variant-numeric: tabular-nums; }
 .MattermostVoiceMessages-waveform {
@@ -51,10 +51,11 @@
 }
 .MattermostVoiceMessages-waveform i {
   display: block; flex: 1 1 2px; max-width: 4px; height: var(--bar-height); border-radius: 3px;
-  background: var(--center-channel-color, #aaa); opacity: .65; animation: MattermostVoiceMessages-wave 650ms ease-in-out infinite alternate;
+  background: var(--center-channel-color, #aaa); opacity: .65;
 }
-.MattermostVoiceMessages-waveform i:nth-child(3n) { animation-delay: -350ms; }
-.MattermostVoiceMessages-waveform i:nth-child(4n) { animation-delay: -150ms; }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-waveform i { animation: MattermostVoiceMessages-wave 650ms ease-in-out infinite alternate; }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-waveform i:nth-child(3n) { animation-delay: -350ms; }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-waveform i:nth-child(4n) { animation-delay: -150ms; }
 @keyframes MattermostVoiceMessages-wave { from { transform: scaleY(.55); } to { transform: scaleY(1); } }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-stopButton,
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton {
@@ -65,13 +66,51 @@
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-stopButton { background: #e65362; }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-stopButton:hover { background: #c83e4d; }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton:hover { background: var(--button-bg-hover, #145dbd); }
-.MattermostVoiceMessages-recorder .MattermostVoiceMessages-preview { flex: 0 1 420px; width: 420px; min-width: 0; max-width: 420px; height: 36px; }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-messagePlayer { flex: 0 1 420px; width: 420px; min-width: 0; max-width: 420px; }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton { border-radius: var(--button-border-radius, 4px); background: var(--button-bg, #166de0); }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton:hover { background: var(--button-bg-hover, #145dbd); }
 .MattermostVoiceMessages-sending { margin-left: auto; }
 .MattermostVoiceMessages-error { flex-basis: 100%; margin: 0; color: var(--error-text, #c62828); }
 .MattermostVoiceMessages-post { max-width: 480px; }
-.MattermostVoiceMessages-player { display: block; width: min(100%, 420px); }
+.MattermostVoiceMessages-messagePlayer {
+  display: flex; align-items: center; gap: 10px; width: min(100%, 420px); min-height: 44px;
+  box-sizing: border-box; padding: 6px 10px; border-radius: 22px;
+  background: color-mix(in srgb, var(--center-channel-color, #222) 8%, var(--center-channel-bg, #fff));
+  color: var(--center-channel-color, #222);
+}
+.MattermostVoiceMessages-messagePlayer audio { display: none; }
+.MattermostVoiceMessages-playButton,
+.MattermostVoiceMessages-speedButton,
+.MattermostVoiceMessages-downloadButton {
+  display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; border: 0;
+  background: transparent; color: inherit; cursor: pointer; font: inherit; text-decoration: none;
+}
+.MattermostVoiceMessages-playButton {
+  width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 50%; font-size: 14px;
+}
+.MattermostVoiceMessages-playButton:hover,
+.MattermostVoiceMessages-speedButton:hover,
+.MattermostVoiceMessages-downloadButton:hover { background: color-mix(in srgb, var(--center-channel-color, #222) 10%, transparent); }
+.MattermostVoiceMessages-messageWaveform { flex: 1 1 auto; width: auto; max-width: none; height: 32px; gap: 2px; cursor: pointer; }
+.MattermostVoiceMessages-messageWaveform i { background: linear-gradient(to right, var(--button-bg, #166de0) 0 var(--bar-progress), var(--center-channel-color, #aaa) var(--bar-progress) 100%); }
+.MattermostVoiceMessages-staticProgress {
+  flex: 1 1 100%; max-width: none !important; height: 4px !important; border-radius: 4px !important;
+  opacity: .85 !important; animation: none !important;
+}
+.MattermostVoiceMessages-messageWaveform.is-playing i { animation: MattermostVoiceMessages-wave 650ms ease-in-out infinite alternate; }
+.MattermostVoiceMessages-messageWaveform.is-playing i:nth-child(3n) { animation-delay: -350ms; }
+.MattermostVoiceMessages-messageWaveform.is-playing i:nth-child(4n) { animation-delay: -150ms; }
+.MattermostVoiceMessages-audioTime { flex: 0 0 auto; font-size: 11px; font-variant-numeric: tabular-nums; }
+.MattermostVoiceMessages-speedButton {
+  min-height: 0; padding: 4px; border: 0; border-radius: 4px; font-size: 12px;
+}
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton,
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton {
+  min-height: 0; border: 0; background: transparent; color: inherit;
+}
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton { padding: 0; border-radius: 50%; font-size: 14px; }
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton { padding: 4px; border-radius: 4px; font-size: 12px; }
+.MattermostVoiceMessages-downloadButton { width: 24px; height: 28px; border-radius: 4px; font-size: 18px; }
 .MattermostVoiceMessages-uploadMethodIcon {
   display: inline-block; width: 16px; height: 16px; margin: 16px 0;
   vertical-align: middle;

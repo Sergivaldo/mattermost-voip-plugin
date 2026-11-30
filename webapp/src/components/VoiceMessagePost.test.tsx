@@ -11,7 +11,7 @@ vi.mock('../api/voiceApi', () => ({
 afterEach(cleanup);
 
 describe('VoiceMessagePost', () => {
-  it('renders only the audio player when the file ID is stored in post props', () => {
+  it('renders the custom audio player when the file ID is stored in post props', () => {
     const post = {
       props: {voice_file_id: 'voice-file-1'},
       file_ids: [],
@@ -21,7 +21,10 @@ describe('VoiceMessagePost', () => {
 
     expect(screen.getByLabelText('Mensagem de voz').getAttribute('src')).toBe('/api/v4/files/voice-file-1');
     expect(container.querySelectorAll('audio')).toHaveLength(1);
-    expect(container.textContent).toBe('');
+    expect(screen.getByRole('button', {name: 'Reproduzir áudio'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Velocidade 1x'})).toBeTruthy();
+    expect(screen.getByRole('link', {name: 'Baixar áudio'}).getAttribute('href')).toBe('/api/v4/files/voice-file-1');
+    expect(container.querySelector('.MattermostVoiceMessages-staticProgress')).toBeTruthy();
   });
 
   it('continues playing messages created with file_ids', () => {

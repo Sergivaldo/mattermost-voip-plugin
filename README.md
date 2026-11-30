@@ -5,30 +5,6 @@ Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componen
 ## Novidades da versão 0.3.15
 - O MediaRecorder entrega blocos de áudio a cada segundo, reduzindo os dados acumulados internamente antes do encerramento.
 
-## Novidades da versão 0.3.14
-- A análise dos áudios reutiliza um contexto de baixa taxa e o suspende quando fica ocioso.
-
-## Novidades da versão 0.3.13
-- A geração da forma de onda decodifica o áudio em baixa taxa de amostragem para reduzir memória.
-
-## Novidades da versão 0.3.12
-- Downloads de áudio em andamento são cancelados quando o player é desmontado.
-
-## Novidades da versão 0.3.11
-- O cronômetro atualiza apenas seu próprio componente durante a gravação.
-
-## Novidades da versão 0.3.10
-- Gravações são encerradas automaticamente após cinco minutos para limitar o uso de memória.
-
-## Novidades da versão 0.3.9
-- Metadados de cada áudio são decodificados uma única vez e reutilizados na prévia, no envio e na reprodução.
-
-## Novidades da versão 0.3.8
-- Player usa o indicador circular durante o carregamento do áudio.
-
-## Novidades da versão 0.3.7
-- Container do player com cantos mais retos, alinhado ao padrão visual do Mattermost.
-
 ## Premissas iniciais
 - Mattermost Server mínimo: 11.7.0 (ajustar à versão real)
 - Pacotes Mattermost: 11.9.0

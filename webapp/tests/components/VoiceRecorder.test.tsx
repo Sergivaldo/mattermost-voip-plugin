@@ -5,6 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Channel} from '@mattermost/types/channels';
 import VoiceComposerBanner from '../../src/components/VoiceComposerBanner';
 import {sendVoiceMessage} from '../../src/api/voiceApi';
+import {maxRecordingSeconds} from '../../src/components/VoiceRecorderWriter';
 
 vi.mock('../../src/api/voiceApi', () => ({sendVoiceMessage: vi.fn()}));
 
@@ -84,6 +85,19 @@ describe('VoiceComposerBanner recorder flow', () => {
 
     await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
     expect(screen.getByText('00:01')).toBeTruthy();
+  });
+
+  it('stops recording automatically at the maximum duration', async () => {
+    vi.useFakeTimers();
+    render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    fireEvent.click(screen.getByRole('button', {name: 'Gravar mensagem de voz'}));
+    await act(async () => { await Promise.resolve(); });
+
+    vi.setSystemTime(Date.now() + maxRecordingSeconds * 1000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+
+    expect(screen.getByLabelText('Prévia da mensagem de voz')).toBeTruthy();
+    expect(stopTrack).toHaveBeenCalledOnce();
   });
 
   it('shows a circular progress indicator while waiting for microphone access', async () => {

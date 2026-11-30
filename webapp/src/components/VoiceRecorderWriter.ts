@@ -6,6 +6,7 @@ export interface VoiceRecorderWriterCallbacks {
 
 const mimeTypes = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
 const audioBitrate = 24_000;
+export const maxRecordingSeconds = 5 * 60;
 
 function microphoneError(cause: unknown): string {
   const name = cause instanceof DOMException ? cause.name : '';
@@ -70,7 +71,13 @@ export default class VoiceRecorderWriter {
       recorder.start();
       this.callbacks.onRecording();
       this.timer = window.setInterval(() => {
-        this.callbacks.onElapsed(Math.floor((Date.now() - this.startedAt) / 1000));
+        const elapsed = Math.floor((Date.now() - this.startedAt) / 1000);
+        if (elapsed >= maxRecordingSeconds) {
+          this.callbacks.onElapsed(maxRecordingSeconds);
+          this.stop();
+          return;
+        }
+        this.callbacks.onElapsed(elapsed);
       }, 1000);
     } catch (cause) {
       this.stopStream();

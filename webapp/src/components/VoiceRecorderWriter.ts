@@ -57,7 +57,7 @@ export default class VoiceRecorderWriter {
       this.callbacks.onRecording();
       this.timer = window.setInterval(() => {
         this.callbacks.onElapsed(Math.floor((Date.now() - this.startedAt) / 1000));
-      }, 250);
+      }, 1000);
     } catch (cause) {
       this.stopStream();
       if (!this.disposed) {

@@ -2,7 +2,14 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
-## Novidades da versão 0.2.0
+## Novidades da versão 0.3.0
+- Download e geração da forma de onda adiados até o usuário reproduzir o áudio; os mesmos bytes são reutilizados para tocar e desenhar as barras.
+- Replay reutiliza o objeto local enquanto o player permanece montado, sem nova requisição.
+- Atualização do progresso do player sem re-renderizar todo o componente a cada evento de tempo.
+- Timer do gravador atualizado uma vez por segundo; barras decorativas memorizadas para evitar recriação em cada atualização.
+- Ao trocar a fonte, o player reinicia o progresso e libera a URL temporária anterior.
+
+## Melhorias mantidas da versão 0.2.0
 - Player próprio para mensagens e prévias, com velocidade de reprodução e download.
 - Forma de onda calculada a partir do áudio, com progresso do trecho ouvido.
 - Ícones de microfone, reprodução, pausa, envio, lixeira e download da biblioteca do Mattermost.

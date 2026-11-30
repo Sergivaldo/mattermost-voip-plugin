@@ -12,6 +12,12 @@ interface Props {
   onSent: () => void;
 }
 
+const RecordingWaveform = React.memo((): JSX.Element => <div className="MattermostVoiceMessages-waveform" aria-hidden="true">
+  {Array.from({length: 36}, (_, index) =>
+    <i key={index} style={{'--bar-height': `${8 + ((index * 17 + 11) % 19)}px`} as React.CSSProperties} />
+  )}
+</div>);
+
 export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX.Element {
   const [state, setState] = useState<RecorderState>({status: 'starting', blob: null, error: null, elapsed: 0});
   const controller = useRef<VoiceRecorderController | null>(null);
@@ -43,9 +49,7 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
       <DeleteRecordingButton onClick={onCancel} />
       <span className="MattermostVoiceMessages-recordingDot" aria-hidden="true" />
       <time className="MattermostVoiceMessages-timer">{formatTime(elapsed)}</time>
-      <div className="MattermostVoiceMessages-waveform" aria-hidden="true">{Array.from({length: 36}, (_, index) =>
-        <i key={index} style={{'--bar-height': `${8 + ((index * 17 + 11) % 19)}px`} as React.CSSProperties} />
-      )}</div>
+      <RecordingWaveform />
       <StopRecordingButton onClick={() => controller.current?.stop()} />
     </RecorderControls>;
   }

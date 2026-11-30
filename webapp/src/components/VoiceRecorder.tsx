@@ -29,7 +29,7 @@ const RecordingTimer = React.memo((): JSX.Element => {
 });
 
 export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX.Element {
-  const [state, setState] = useState<RecorderState>({status: 'starting', blob: null, error: null, elapsed: 0});
+  const [state, setState] = useState<RecorderState>({status: 'starting', blob: null, error: null});
   const controller = useRef<VoiceRecorderController | null>(null);
   const onSentRef = useRef(onSent);
   const [previewURL, setPreviewURL] = useState<string | null>(null);

@@ -18,8 +18,9 @@ describe('readAudioMetadata', () => {
       getChannelData: () => new Float32Array([0.25, 0.5]),
     }));
     let requestedOptions: AudioContextOptions | undefined;
+    let contextCount = 0;
     class MockAudioContext {
-      constructor(options?: AudioContextOptions) { requestedOptions = options; }
+      constructor(options?: AudioContextOptions) { requestedOptions = options; contextCount += 1; }
       decodeAudioData = decodeAudioData;
       close = vi.fn(async () => undefined);
     }
@@ -28,9 +29,11 @@ describe('readAudioMetadata', () => {
 
     const first = await readAudioMetadata(blob);
     const second = await readAudioMetadata(blob);
+    await readAudioMetadata(new Blob(['another audio']));
 
     expect(second).toBe(first);
-    expect(decodeAudioData).toHaveBeenCalledTimes(1);
+    expect(decodeAudioData).toHaveBeenCalledTimes(2);
+    expect(contextCount).toBe(1);
     expect(requestedOptions?.sampleRate).toBe(4_000);
   });
 });

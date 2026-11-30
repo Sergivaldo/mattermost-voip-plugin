@@ -1,5 +1,21 @@
 const waveformBars = 48;
 const waveformSampleRate = 4_000;
+let metadataAudioContext: AudioContext | null = null;
+let metadataAudioContextConstructor: typeof AudioContext | null = null;
+let activeDecodes = 0;
+let suspendTimer: ReturnType<typeof setTimeout> | null = null;
+
+function getMetadataAudioContext(): AudioContext {
+  if (metadataAudioContext && metadataAudioContextConstructor === AudioContext) return metadataAudioContext;
+  if (metadataAudioContext) void metadataAudioContext.close().catch(() => undefined);
+  try {
+    metadataAudioContext = new AudioContext({sampleRate: waveformSampleRate});
+  } catch {
+    metadataAudioContext = new AudioContext();
+  }
+  metadataAudioContextConstructor = AudioContext;
+  return metadataAudioContext;
+}
 
 export interface AudioMetadata {
   duration: number;
@@ -13,13 +29,10 @@ export function waveformToHeights(waveform: number[]): number[] {
 }
 
 async function decodeAudioMetadata(blob: Blob): Promise<AudioMetadata> {
-  let context: AudioContext;
-  try {
-    // The waveform only needs 48 broad peaks, so retain far fewer decoded samples.
-    context = new AudioContext({sampleRate: waveformSampleRate});
-  } catch {
-    context = new AudioContext();
-  }
+  const context = getMetadataAudioContext();
+  activeDecodes += 1;
+  if (suspendTimer !== null) clearTimeout(suspendTimer);
+  suspendTimer = null;
   try {
     const decoded = await context.decodeAudioData(await blob.arrayBuffer());
     const peaks = Array.from({length: waveformBars}, (_, barIndex) => {
@@ -40,7 +53,13 @@ async function decodeAudioMetadata(blob: Blob): Promise<AudioMetadata> {
       waveform: peaks.map((peak) => Math.max(0, Math.min(255, Math.round(Math.sqrt(peak / maximum) * 255)))),
     };
   } finally {
-    await context.close();
+    activeDecodes -= 1;
+    if (activeDecodes === 0) {
+      suspendTimer = setTimeout(() => {
+        suspendTimer = null;
+        if (activeDecodes === 0 && context.state === 'running') void context.suspend().catch(() => undefined);
+      }, 1000);
+    }
   }
 }
 

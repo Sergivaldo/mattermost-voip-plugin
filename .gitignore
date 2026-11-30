@@ -4,3 +4,4 @@ server/dist/
 dist/
 *.log
 .DS_Store
+AGENTS.md

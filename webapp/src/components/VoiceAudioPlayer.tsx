@@ -1,11 +1,38 @@
-import React, {useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
+import {Client4} from 'mattermost-redux/client';
 
-const waveformHeights = [
-  10, 17, 24, 12, 8, 20, 27, 15, 11, 23, 18, 9,
-  14, 28, 21, 12, 25, 16, 8, 19, 29, 13, 22, 10,
-  18, 26, 14, 9, 23, 17, 28, 12, 20, 8, 15, 25,
-  11, 21, 29, 16, 10, 24, 13, 19, 27, 9, 17, 22,
-];
+const barCount = 48;
+
+async function createWaveform(src: string, audioBlob?: Blob): Promise<number[]> {
+  let data: ArrayBuffer;
+  if (audioBlob) {
+    data = await audioBlob.arrayBuffer();
+  } else {
+    const response = await fetch(src, Client4.getOptions({method: 'get'}));
+    if (!response.ok) throw new Error('Não foi possível carregar os dados do áudio.');
+    data = await response.arrayBuffer();
+  }
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(data);
+    const peaks = Array.from({length: barCount}, (_, barIndex) => {
+      const start = Math.floor(barIndex * decoded.length / barCount);
+      const end = Math.max(start + 1, Math.floor((barIndex + 1) * decoded.length / barCount));
+      let peak = 0;
+      for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
+        const samples = decoded.getChannelData(channel);
+        for (let sampleIndex = start; sampleIndex < Math.min(end, samples.length); sampleIndex++) {
+          peak = Math.max(peak, Math.abs(samples[sampleIndex]));
+        }
+      }
+      return peak;
+    });
+    const maximum = Math.max(...peaks, 0.001);
+    return peaks.map((peak) => Math.max(4, Math.round(Math.sqrt(peak / maximum) * 28)));
+  } finally {
+    await context.close();
+  }
+}
 
 function formatTime(seconds: number): string {
   if (!Number.isFinite(seconds)) return '00:00';
@@ -13,14 +40,26 @@ function formatTime(seconds: number): string {
   return `${Math.floor(value / 60).toString().padStart(2, '0')}:${(value % 60).toString().padStart(2, '0')}`;
 }
 
-export default function VoiceAudioPlayer({src, ariaLabel}: {src: string; ariaLabel: string}): JSX.Element {
+export default function VoiceAudioPlayer({src, ariaLabel, audioBlob}: {src: string; ariaLabel: string; audioBlob?: Blob}): JSX.Element {
   const audio = useRef<HTMLAudioElement>(null);
+  const [waveformHeights, setWaveformHeights] = useState<number[]>([]);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [speedIndex, setSpeedIndex] = useState(0);
   const progress = duration ? currentTime / duration : 0;
   const speed = [1, 1.5, 2][speedIndex];
+
+  useEffect(() => {
+    let cancelled = false;
+    setWaveformHeights([]);
+    void createWaveform(src, audioBlob).then((heights) => {
+      if (!cancelled) setWaveformHeights(heights);
+    }).catch(() => {
+      if (!cancelled) setWaveformHeights([]);
+    });
+    return () => { cancelled = true; };
+  }, [src, audioBlob]);
 
   function togglePlayback(): void {
     if (!audio.current) return;
@@ -46,23 +85,25 @@ export default function VoiceAudioPlayer({src, ariaLabel}: {src: string; ariaLab
         onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
       <button className="MattermostVoiceMessages-playButton" type="button" aria-label={playing ? 'Pausar áudio' : 'Reproduzir áudio'} onClick={togglePlayback}>
-        {playing ? '❚❚' : '▶'}
+        <i className={`icon ${playing ? 'icon-pause' : 'icon-play'}`} aria-hidden="true" />
       </button>
-      <div className={`MattermostVoiceMessages-waveform MattermostVoiceMessages-messageWaveform${playing ? ' is-playing' : ''}`}
+      <div className="MattermostVoiceMessages-waveform MattermostVoiceMessages-messageWaveform"
         role="slider" tabIndex={0} aria-label="Progresso do áudio" aria-valuemin={0} aria-valuemax={Math.floor(duration)} aria-valuenow={Math.floor(currentTime)}
         onClick={seek} onKeyDown={(event) => {
           if (!audio.current || !duration) return;
           if (event.key === 'ArrowRight') audio.current.currentTime = Math.min(duration, currentTime + 5);
           if (event.key === 'ArrowLeft') audio.current.currentTime = Math.max(0, currentTime - 5);
         }}>
-        {playing ? waveformHeights.map((height, index) => {
+        {waveformHeights.length ? waveformHeights.map((height, index) => {
           const barProgress = Math.max(0, Math.min(1, progress * waveformHeights.length - index));
           return <i key={index} style={{'--bar-height': `${height}px`, '--bar-progress': `${barProgress * 100}%`} as React.CSSProperties} />;
         }) : <i className="MattermostVoiceMessages-staticProgress" style={{'--bar-progress': `${progress * 100}%`} as React.CSSProperties} />}
       </div>
       <time className="MattermostVoiceMessages-audioTime">{formatTime(currentTime)}</time>
       <button className="MattermostVoiceMessages-speedButton" type="button" onClick={changeSpeed} aria-label={`Velocidade ${speed}x`}>{speed}x</button>
-      <a className="MattermostVoiceMessages-downloadButton" href={src} download aria-label="Baixar áudio" title="Baixar áudio">↓</a>
+      <a className="MattermostVoiceMessages-downloadButton" href={src} download aria-label="Baixar áudio" title="Baixar áudio">
+        <i className="icon icon-download-outline" aria-hidden="true" />
+      </a>
     </div>
   );
 }

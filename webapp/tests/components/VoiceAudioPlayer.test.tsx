@@ -80,6 +80,35 @@ describe('VoiceAudioPlayer', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it('shows loading while audio is fetched and clears it when playback begins', async () => {
+    let resolveFetch!: (response: Response) => void;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { resolveFetch = resolve; })));
+    const {container} = render(<VoiceAudioPlayer src="/api/v4/files/file-loading" ariaLabel="Áudio carregando" />);
+    const audio = screen.getByLabelText('Áudio carregando') as HTMLAudioElement;
+    Object.defineProperty(URL, 'createObjectURL', {configurable: true, value: vi.fn(() => 'blob:loaded')});
+    Object.defineProperty(audio, 'load', {configurable: true, value: vi.fn()});
+    Object.defineProperty(audio, 'play', {configurable: true, value: vi.fn(async () => undefined)});
+
+    fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
+    expect(screen.getByRole('status').textContent).toContain('Carregando');
+
+    await act(async () => {
+      resolveFetch({ok: true, blob: async () => new Blob(['audio'])} as Response);
+    });
+    await waitFor(() => expect(container.querySelector('[role="status"]')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('shows a playback error when audio cannot be fetched', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ok: false, blob: async () => new Blob()} as Response)));
+    render(<VoiceAudioPlayer src="/api/v4/files/file-error" ariaLabel="Áudio indisponível" />);
+
+    fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Não foi possível reproduzir o áudio');
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('advances the listened progress and changes playback speed', async () => {
     useMockAudioContext();
     const {container} = render(<VoiceAudioPlayer src="blob:voice-preview" audioBlob={new Blob(['sample'])} ariaLabel="Prévia" />);

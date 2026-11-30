@@ -2,6 +2,9 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
+## Novidades da versão 0.3.15
+- O MediaRecorder entrega blocos de áudio a cada segundo, reduzindo os dados acumulados internamente antes do encerramento.
+
 ## Novidades da versão 0.3.14
 - A análise dos áudios reutiliza um contexto de baixa taxa e o suspende quando fica ocioso.
 

@@ -1,6 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import type {Channel} from '@mattermost/types/channels';
 import VoiceRecorder from './VoiceRecorder';
+import {MicrophoneIcon as BaseMicrophoneIcon} from './icons';
 
 const OPEN_RECORDER_EVENT = 'mattermost-voice-messages:open-recorder';
 
@@ -9,7 +10,7 @@ export function openVoiceRecorder(channelId: string): void {
 }
 
 export function MicrophoneIcon(): JSX.Element {
-  return <i className="MattermostVoiceMessages-uploadMethodIcon icon icon-microphone" aria-hidden="true" />;
+  return <BaseMicrophoneIcon className="MattermostVoiceMessages-uploadMethodIcon" />;
 }
 
 export default function VoiceAttachmentRecorder({channel}: {channel: Channel}): JSX.Element | null {

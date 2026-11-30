@@ -1,5 +1,8 @@
 import React, {useEffect, useRef, useState} from 'react';
 import {Client4} from 'mattermost-redux/client';
+import {PlayAudioButton} from './IconButtons';
+import {DownloadIcon} from './icons';
+import {formatTime} from '../utils/DateTimeUtils';
 
 const barCount = 48;
 
@@ -32,12 +35,6 @@ async function createWaveform(src: string, audioBlob?: Blob): Promise<number[]> 
   } finally {
     await context.close();
   }
-}
-
-function formatTime(seconds: number): string {
-  if (!Number.isFinite(seconds)) return '00:00';
-  const value = Math.floor(seconds);
-  return `${Math.floor(value / 60).toString().padStart(2, '0')}:${(value % 60).toString().padStart(2, '0')}`;
 }
 
 export default function VoiceAudioPlayer({src, ariaLabel, audioBlob}: {src: string; ariaLabel: string; audioBlob?: Blob}): JSX.Element {
@@ -84,9 +81,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob}: {src: stri
         onDurationChange={(event) => setDuration(event.currentTarget.duration)}
         onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
-      <button className="MattermostVoiceMessages-playButton" type="button" aria-label={playing ? 'Pausar áudio' : 'Reproduzir áudio'} onClick={togglePlayback}>
-        <i className={`icon ${playing ? 'icon-pause' : 'icon-play'}`} aria-hidden="true" />
-      </button>
+      <PlayAudioButton playing={playing} onClick={togglePlayback} />
       <div className="MattermostVoiceMessages-waveform MattermostVoiceMessages-messageWaveform"
         role="slider" tabIndex={0} aria-label="Progresso do áudio" aria-valuemin={0} aria-valuemax={Math.floor(duration)} aria-valuenow={Math.floor(currentTime)}
         onClick={seek} onKeyDown={(event) => {
@@ -102,7 +97,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob}: {src: stri
       <time className="MattermostVoiceMessages-audioTime">{formatTime(currentTime)}</time>
       <button className="MattermostVoiceMessages-speedButton" type="button" onClick={changeSpeed} aria-label={`Velocidade ${speed}x`}>{speed}x</button>
       <a className="MattermostVoiceMessages-downloadButton" href={src} download aria-label="Baixar áudio" title="Baixar áudio">
-        <i className="icon icon-download-outline" aria-hidden="true" />
+        <DownloadIcon />
       </a>
     </div>
   );

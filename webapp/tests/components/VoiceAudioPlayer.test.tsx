@@ -1,7 +1,7 @@
 import React from 'react';
 import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import VoiceAudioPlayer from './VoiceAudioPlayer';
+import VoiceAudioPlayer from '../../src/components/VoiceAudioPlayer';
 
 const OriginalAudioContext = globalThis.AudioContext;
 

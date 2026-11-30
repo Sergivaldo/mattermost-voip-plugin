@@ -2,9 +2,9 @@ import React from 'react';
 import {cleanup, render, screen} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import type {Post} from '@mattermost/types/posts';
-import VoiceMessagePost from './VoiceMessagePost';
+import VoiceMessagePost from '../../src/components/VoiceMessagePost';
 
-vi.mock('../api/voiceApi', () => ({
+vi.mock('../../src/api/voiceApi', () => ({
   getVoiceFileURL: (fileId: string) => `/api/v4/files/${fileId}`,
 }));
 

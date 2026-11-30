@@ -3,10 +3,10 @@ import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library
 import {readFileSync} from 'node:fs';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Channel} from '@mattermost/types/channels';
-import VoiceComposerBanner from './VoiceComposerBanner';
-import {sendVoiceMessage} from '../api/voiceApi';
+import VoiceComposerBanner from '../../src/components/VoiceComposerBanner';
+import {sendVoiceMessage} from '../../src/api/voiceApi';
 
-vi.mock('../api/voiceApi', () => ({sendVoiceMessage: vi.fn()}));
+vi.mock('../../src/api/voiceApi', () => ({sendVoiceMessage: vi.fn()}));
 
 class MockMediaRecorder {
   static isTypeSupported = vi.fn(() => true);

@@ -2,6 +2,9 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
+## Novidades da versão 0.3.11
+- O cronômetro atualiza apenas seu próprio componente durante a gravação.
+
 ## Novidades da versão 0.3.10
 - Gravações são encerradas automaticamente após cinco minutos para limitar o uso de memória.
 

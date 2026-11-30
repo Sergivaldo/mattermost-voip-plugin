@@ -184,6 +184,23 @@ describe('VoiceAudioPlayer', () => {
     expect(container.querySelector('.MattermostVoiceMessages-messageWaveform')?.classList.contains('is-playing')).toBe(false);
   });
 
+  it('pauses another voice message when playback starts', () => {
+    const {unmount} = render(<>
+      <VoiceAudioPlayer src="blob:first" audioBlob={new Blob(['first'])} ariaLabel="Primeira" />
+      <VoiceAudioPlayer src="blob:second" audioBlob={new Blob(['second'])} ariaLabel="Segunda" />
+    </>);
+    const first = screen.getByLabelText('Primeira') as HTMLAudioElement;
+    const second = screen.getByLabelText('Segunda') as HTMLAudioElement;
+    const pause = vi.fn();
+    Object.defineProperty(first, 'pause', {configurable: true, value: pause});
+
+    fireEvent.play(first);
+    fireEvent.play(second);
+
+    expect(pause).toHaveBeenCalledOnce();
+    unmount();
+  });
+
   it('falls back to a progress bar if the audio cannot be decoded', async () => {
     const decodeAudioData = vi.fn(async (): Promise<AudioBuffer> => {
       throw new Error('Unsupported audio');

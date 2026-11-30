@@ -7,6 +7,20 @@ export interface VoiceRecorderWriterCallbacks {
 const mimeTypes = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
 const audioBitrate = 24_000;
 
+function microphoneError(cause: unknown): string {
+  const name = cause instanceof DOMException ? cause.name : '';
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return 'O acesso ao microfone foi bloqueado. Permita o uso do microfone nas configurações do navegador e tente novamente.';
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return 'Nenhum microfone foi encontrado. Conecte ou habilite um microfone e tente novamente.';
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return 'O microfone está indisponível ou sendo usado por outro aplicativo. Libere-o e tente novamente.';
+  }
+  return 'Não foi possível acessar o microfone. Verifique as permissões e a conexão do dispositivo e tente novamente.';
+}
+
 export default class VoiceRecorderWriter {
   private recorder: MediaRecorder | null = null;
   private stream: MediaStream | null = null;
@@ -42,7 +56,7 @@ export default class VoiceRecorderWriter {
       const recorder = new MediaRecorder(stream, options);
       this.recorder = recorder;
       recorder.ondataavailable = (event) => { if (event.data.size) this.chunks.push(event.data); };
-      recorder.onerror = () => this.complete(null, 'Erro durante a gravação.');
+      recorder.onerror = () => this.complete(null, 'A gravação foi interrompida por um erro. Verifique o microfone e tente gravar novamente.');
       recorder.onstop = () => {
         const blob = new Blob(this.chunks, {type: recorder.mimeType || 'audio/webm'});
         this.chunks = [];
@@ -61,7 +75,7 @@ export default class VoiceRecorderWriter {
     } catch (cause) {
       this.stopStream();
       if (!this.disposed) {
-        this.complete(null, cause instanceof Error ? cause.message : 'Não foi possível acessar o microfone.');
+        this.complete(null, microphoneError(cause));
       }
     }
   }

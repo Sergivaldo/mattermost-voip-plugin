@@ -162,15 +162,31 @@ describe('VoiceComposerBanner recorder flow', () => {
     expect(alert.textContent).toContain('Falha de rede');
     expect(screen.getByLabelText('Prévia da mensagem de voz')).toBeTruthy();
     expect(screen.getByRole('button', {name: 'Enviar áudio'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Tentar enviar novamente'})).toBeTruthy();
+  });
+
+  it('retries sending the same recording after an interrupted upload', async () => {
+    sendVoiceMessageMock.mockRejectedValueOnce(new Error('O envio foi interrompido.'));
+    render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+    fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
+    await screen.findByLabelText('Prévia da mensagem de voz');
+    fireEvent.click(screen.getByRole('button', {name: 'Enviar áudio'}));
+    await screen.findByRole('button', {name: 'Tentar enviar novamente'});
+
+    fireEvent.click(screen.getByRole('button', {name: 'Tentar enviar novamente'}));
+    await waitFor(() => expect(sendVoiceMessageMock).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('button', {name: 'Gravar mensagem de voz'})).toBeTruthy();
   });
 
   it('reports a microphone permission error with a retry action', async () => {
-    getUserMedia.mockRejectedValueOnce(new Error('Permissão negada'));
+    getUserMedia.mockRejectedValueOnce(new DOMException('Permission denied', 'NotAllowedError'));
     render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
     fireEvent.click(screen.getByRole('button', {name: 'Gravar mensagem de voz'}));
 
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain('Permissão negada');
+    expect(alert.textContent).toContain('O acesso ao microfone foi bloqueado');
+    expect(alert.textContent).toContain('Permita o uso do microfone');
     expect(screen.getByRole('button', {name: 'Tentar novamente'})).toBeTruthy();
   });
 

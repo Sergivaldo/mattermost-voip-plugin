@@ -52,21 +52,27 @@ export async function sendVoiceMessage(channelId: string, audio: Blob): Promise<
   form.append('channel_id', channelId);
   form.append('files', audio, `voice-message-${Date.now()}.${extensionForMimeType(audio.type)}`);
 
-  const upload = await fetch(path('/api/v4/files'), Client4.getOptions({
-    method: 'post',
-    body: form
-  }));
+  let upload: Response;
+  try {
+    upload = await fetch(path('/api/v4/files'), Client4.getOptions({method: 'post', body: form}));
+  } catch {
+    throw new Error('O envio foi interrompido. Verifique sua conexão e tente enviar novamente.');
+  }
   if (!upload.ok) throw new Error(await responseError(upload));
 
   const body = await upload.json() as UploadResponse;
   const fileId = body.file_infos?.[0]?.id;
   if (!fileId) throw new Error('Mattermost did not return an uploaded file ID.');
 
-  const createPost = await fetch(path(`/plugins/${PLUGIN_ID}/voice-posts`), Client4.getOptions({
-    method: 'post',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({channel_id: channelId, file_ids: [fileId], ...metadata})
-  }));
+  let createPost: Response;
+  try {
+    createPost = await fetch(path(`/plugins/${PLUGIN_ID}/voice-posts`), Client4.getOptions({
+      method: 'post', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({channel_id: channelId, file_ids: [fileId], ...metadata})
+    }));
+  } catch {
+    throw new Error('O áudio foi enviado, mas a mensagem não foi criada. Verifique sua conexão e tente enviar novamente.');
+  }
   if (!createPost.ok) throw new Error(await responseError(createPost));
 }
 

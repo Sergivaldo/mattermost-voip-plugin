@@ -86,7 +86,7 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
   return (
     <div className={`MattermostVoiceMessages-recorder is-${status}`} aria-live="polite">
       {statusView[status]()}
-      {error && <p className="MattermostVoiceMessages-error" role="alert">{error}<button type="button" onClick={() => void controller.current?.start()}>Tentar novamente</button></p>}
+      {error && <p className="MattermostVoiceMessages-error" role="alert">{error}<button type="button" onClick={() => blob ? void controller.current?.send() : void controller.current?.start()}>{blob ? 'Tentar enviar novamente' : 'Tentar novamente'}</button></p>}
     </div>
   );
 }

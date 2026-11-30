@@ -62,6 +62,11 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
   }
 
   function onPreview(): JSX.Element {
+    if (error) {
+      return <RecorderControls>
+        {previewURL && blob && <VoiceAudioPlayer src={previewURL} audioBlob={blob} ariaLabel="Prévia da mensagem de voz" />}
+      </RecorderControls>;
+    }
     return <RecorderControls>
       <DeleteRecordingButton onClick={onCancel} />
       {previewURL && blob && <VoiceAudioPlayer src={previewURL} audioBlob={blob} ariaLabel="Prévia da mensagem de voz" />}
@@ -86,7 +91,13 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
   return (
     <div className={`MattermostVoiceMessages-recorder is-${status}`} aria-live="polite">
       {statusView[status]()}
-      {error && <p className="MattermostVoiceMessages-error" role="alert">{error}<button type="button" onClick={() => blob ? void controller.current?.send() : void controller.current?.start()}>{blob ? 'Tentar enviar novamente' : 'Tentar novamente'}</button></p>}
+      {error && <div className="MattermostVoiceMessages-error" role="alert">
+        <span>{error}</span>
+        <button className="MattermostVoiceMessages-retryButton" type="button" onClick={() => blob ? void controller.current?.send() : void controller.current?.start()}>
+          {blob ? 'Tentar enviar novamente' : 'Tentar novamente'}
+        </button>
+        <button className="MattermostVoiceMessages-cancelButton" type="button" onClick={onCancel}>Cancelar</button>
+      </div>}
     </div>
   );
 }

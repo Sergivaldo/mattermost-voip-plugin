@@ -161,8 +161,11 @@ describe('VoiceComposerBanner recorder flow', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Falha de rede');
     expect(screen.getByLabelText('Prévia da mensagem de voz')).toBeTruthy();
-    expect(screen.getByRole('button', {name: 'Enviar áudio'})).toBeTruthy();
     expect(screen.getByRole('button', {name: 'Tentar enviar novamente'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Tentar enviar novamente'}).className).toContain('retryButton');
+    expect(screen.getByRole('button', {name: 'Cancelar'})).toBeTruthy();
+    expect(screen.queryByRole('button', {name: 'Apagar gravação'})).toBeNull();
+    expect(screen.queryByRole('button', {name: 'Enviar áudio'})).toBeNull();
   });
 
   it('retries sending the same recording after an interrupted upload', async () => {
@@ -188,6 +191,9 @@ describe('VoiceComposerBanner recorder flow', () => {
     expect(alert.textContent).toContain('O acesso ao microfone foi bloqueado');
     expect(alert.textContent).toContain('Permita o uso do microfone');
     expect(screen.getByRole('button', {name: 'Tentar novamente'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Cancelar'})).toBeTruthy();
+    expect(screen.queryByRole('button', {name: 'Apagar gravação'})).toBeNull();
+    expect(screen.queryByRole('button', {name: 'Enviar áudio'})).toBeNull();
   });
 
   it('keeps recorder controls grouped and the recording and preview rows the same height', async () => {

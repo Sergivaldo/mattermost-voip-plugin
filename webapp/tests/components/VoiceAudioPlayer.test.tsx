@@ -90,7 +90,8 @@ describe('VoiceAudioPlayer', () => {
     Object.defineProperty(audio, 'play', {configurable: true, value: vi.fn(async () => undefined)});
 
     fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
-    expect(screen.getByRole('status').textContent).toContain('Carregando');
+    expect(screen.getByRole('status').getAttribute('aria-label')).toBe('Carregando áudio');
+    expect(container.querySelector('.MattermostVoiceMessages-progressIndicator')).toBeTruthy();
 
     await act(async () => {
       resolveFetch({ok: true, blob: async () => new Blob(['audio'])} as Response);

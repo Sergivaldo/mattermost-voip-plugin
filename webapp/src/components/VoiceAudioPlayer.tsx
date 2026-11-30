@@ -5,6 +5,7 @@ import {formatTime} from '../utils/DateTimeUtils';
 import {readAudioMetadata, waveformToHeights} from '../utils/AudioMetadata';
 import VoiceAudioPlayerController from './VoiceAudioPlayerController';
 import VoicePlayerProgressBar from './VoicePlayerProgressBar';
+import ProgressIndicator from './ProgressIndicator';
 
 const barCount = 48;
 
@@ -81,7 +82,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
         onPause={(event) => { controller.current?.onPause(event.currentTarget); setPlaying(false); }}
         onEnded={(event) => { controller.current?.onPause(event.currentTarget); setPlaying(false); }} />
       <PlayAudioButton playing={playing} onClick={togglePlayback} />
-      {loading && <span className="MattermostVoiceMessages-playerLoading" role="status">Carregando áudio…</span>}
+      {loading && <ProgressIndicator label="Carregando áudio" />}
       {error && <span className="MattermostVoiceMessages-playerError" role="alert">Não foi possível reproduzir o áudio. Tente novamente.</span>}
       <VoicePlayerProgressBar duration={duration} currentTime={currentTime} waveformHeights={waveformHeights} onSeek={seek} />
       <time className="MattermostVoiceMessages-audioTime">{formatTime(currentTime || duration)}</time>

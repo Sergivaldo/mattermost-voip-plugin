@@ -79,7 +79,12 @@
 @media (prefers-reduced-motion: reduce) {
   .MattermostVoiceMessages-progressIndicator { animation-duration: 1.8s; }
 }
-.MattermostVoiceMessages-error { flex-basis: 100%; margin: 0; color: var(--error-text, #c62828); }
+.MattermostVoiceMessages-error { display: flex; flex-basis: 100%; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; color: var(--error-text, #c62828); }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-retryButton {
+  border-color: var(--button-bg, #166de0); background: var(--button-bg, #166de0); color: var(--button-color, #fff);
+}
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-retryButton:hover { background: var(--button-bg-hover, #145dbd); }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-cancelButton { background: transparent; }
 .MattermostVoiceMessages-post { max-width: 480px; }
 .MattermostVoiceMessages-messagePlayer {
   display: flex; align-items: center; gap: 10px; width: min(100%, 420px); min-height: 44px;
@@ -88,9 +93,7 @@
   color: var(--center-channel-color, #222);
 }
 .MattermostVoiceMessages-messagePlayer audio { display: none; }
-.MattermostVoiceMessages-playerLoading,
 .MattermostVoiceMessages-playerError { font-size: 11px; line-height: 1.2; }
-.MattermostVoiceMessages-playerLoading { color: var(--center-channel-color, #555); }
 .MattermostVoiceMessages-playerError { color: var(--error-text, #c62828); }
 .MattermostVoiceMessages-playButton,
 .MattermostVoiceMessages-speedButton,

@@ -2,40 +2,11 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
+## Novidades da versão 0.3.8
+- Player usa o indicador circular durante o carregamento do áudio.
+
 ## Novidades da versão 0.3.7
 - Container do player com cantos mais retos, alinhado ao padrão visual do Mattermost.
-
-## Novidades da versão 0.3.6
-- Erros de permissão e disponibilidade do microfone explicam como corrigir o problema.
-- Falhas de gravação e envio orientam uma nova tentativa, preservando o áudio capturado.
-
-## Novidades da versão 0.3.5
-- Lógica de reprodução e gerenciamento da fonte de áudio encapsulados no controller do player.
-
-## Novidades da versão 0.3.4
-- Barra de progresso do player extraída para um componente reutilizável.
-
-## Novidades da versão 0.3.3
-- Player exibe carregamento e informa quando não consegue reproduzir o áudio.
-
-## Novidades da versão 0.3.1
-- Duração e forma de onda de 48 barras (intensidades de 0 a 255) são salvas nas propriedades do post.
-- A forma de onda da prévia é calculada localmente e mostrada antes do envio ou da reprodução.
-- Mensagens novas exibem duração e forma de onda sem baixar o áudio para gerar esses dados.
-
-## Novidades da versão 0.3.0
-- Download e geração da forma de onda adiados até o usuário reproduzir o áudio; os mesmos bytes são reutilizados para tocar e desenhar as barras.
-- Replay reutiliza o objeto local enquanto o player permanece montado, sem nova requisição.
-- Atualização do progresso do player sem re-renderizar todo o componente a cada evento de tempo.
-- Timer do gravador atualizado uma vez por segundo; barras decorativas memorizadas para evitar recriação em cada atualização.
-- Ao trocar a fonte, o player reinicia o progresso e libera a URL temporária anterior.
-
-## Melhorias mantidas da versão 0.2.0
-- Player próprio para mensagens e prévias, com velocidade de reprodução e download.
-- Forma de onda calculada a partir do áudio, com progresso do trecho ouvido.
-- Ícones de microfone, reprodução, pausa, envio, lixeira e download da biblioteca do Mattermost.
-- Indicadores circulares nos estados de espera pelo microfone e envio.
-- Gravação configurada para solicitar 24 kb/s; a taxa efetiva pode variar conforme o navegador.
 
 ## Premissas iniciais
 - Mattermost Server mínimo: 11.7.0 (ajustar à versão real)

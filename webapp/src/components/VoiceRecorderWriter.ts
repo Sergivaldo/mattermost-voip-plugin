@@ -5,6 +5,7 @@ export interface VoiceRecorderWriterCallbacks {
 
 const mimeTypes = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
 const audioBitrate = 24_000;
+const recordingChunkIntervalMs = 1_000;
 export const maxRecordingSeconds = 5 * 60;
 
 function microphoneError(cause: unknown): string {
@@ -66,7 +67,7 @@ export default class VoiceRecorderWriter {
       };
 
       this.startedAt = Date.now();
-      recorder.start();
+      recorder.start(recordingChunkIntervalMs);
       this.callbacks.onRecording();
       this.timer = window.setInterval(() => {
         const elapsed = Math.floor((Date.now() - this.startedAt) / 1000);

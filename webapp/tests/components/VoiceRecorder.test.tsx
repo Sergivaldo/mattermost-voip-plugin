@@ -14,6 +14,7 @@ class MockMediaRecorder {
   static emitAudio = true;
   static instance: MockMediaRecorder;
   static options: MediaRecorderOptions | undefined;
+  static timeslice: number | undefined;
   readonly mimeType = 'audio/webm;codecs=opus';
   state: RecordingState = 'inactive';
   ondataavailable: ((event: BlobEvent) => void) | null = null;
@@ -25,8 +26,9 @@ class MockMediaRecorder {
     MockMediaRecorder.options = options;
   }
 
-  start(): void {
+  start(timeslice?: number): void {
     this.state = 'recording';
+    MockMediaRecorder.timeslice = timeslice;
   }
 
   stop(): void {
@@ -80,6 +82,7 @@ describe('VoiceComposerBanner recorder flow', () => {
     await act(async () => { await Promise.resolve(); });
     expect(getUserMedia).toHaveBeenCalledWith({audio: true});
     expect(MockMediaRecorder.options?.audioBitsPerSecond).toBe(24_000);
+    expect(MockMediaRecorder.timeslice).toBe(1000);
     expect(screen.getByRole('button', {name: 'Parar gravação'})).toBeTruthy();
     expect(screen.getByText('00:00')).toBeTruthy();
 

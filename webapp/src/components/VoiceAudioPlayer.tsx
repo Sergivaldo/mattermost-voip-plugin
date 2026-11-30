@@ -17,6 +17,8 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   const objectURL = useRef<string | null>(null);
   const [waveformHeights, setWaveformHeights] = useState<number[]>(storedWaveform?.length === barCount ? storedWaveform : []);
   const [playing, setPlaying] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
   const [duration, setDuration] = useState(storedDuration || 0);
   const [speedIndex, setSpeedIndex] = useState(0);
   const progress = duration ? currentTime.current / duration : 0;
@@ -28,6 +30,8 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
     currentTime.current = 0;
     setDuration(storedDuration && storedDuration > 0 ? storedDuration : 0);
     setPlaying(false);
+    setLoading(false);
+    setError(false);
     setWaveformHeights(storedWaveform?.length === barCount ? storedWaveform.map((value) => Math.max(4, Math.round(value / 255 * 28))) : []);
     if (objectURL.current) URL.revokeObjectURL(objectURL.current);
     objectURL.current = null;
@@ -51,6 +55,8 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   async function loadAndPlay(): Promise<void> {
     if (!audio.current || waveformRequested.current) return;
     waveformRequested.current = true;
+    setLoading(true);
+    setError(false);
     const generation = sourceGeneration.current;
     try {
       let blob = audioBlob;
@@ -66,12 +72,15 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
         audio.current.src = objectURL.current;
         audio.current.load();
       }
-      void audio.current.play();
+      await audio.current.play();
+      if (generation === sourceGeneration.current) setLoading(false);
       const heights = await waveform;
       if (generation === sourceGeneration.current) setWaveformHeights(heights);
     } catch {
       if (generation === sourceGeneration.current) {
         waveformRequested.current = false;
+        setLoading(false);
+        setError(true);
         setWaveformHeights([]);
       }
     }
@@ -81,7 +90,11 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
     if (!audio.current) return;
     if (audio.current.paused) {
       if (!waveformRequested.current) void loadAndPlay();
-      else if (audio.current.src) void audio.current.play();
+      else if (audio.current.src) {
+        setError(false);
+        setLoading(true);
+        void audio.current.play().then(() => setLoading(false)).catch(() => { setLoading(false); setError(true); });
+      }
     } else {
       audio.current.pause();
     }
@@ -123,6 +136,8 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
         onTimeUpdate={(event) => updateCurrentTime(event.currentTarget.currentTime)}
         onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />
       <PlayAudioButton playing={playing} onClick={togglePlayback} />
+      {loading && <span className="MattermostVoiceMessages-playerLoading" role="status">Carregando áudio…</span>}
+      {error && <span className="MattermostVoiceMessages-playerError" role="alert">Não foi possível reproduzir o áudio. Tente novamente.</span>}
       <div ref={waveform} className="MattermostVoiceMessages-waveform MattermostVoiceMessages-messageWaveform"
         role="slider" tabIndex={0} aria-label="Progresso do áudio" aria-valuemin={0} aria-valuemax={Math.floor(duration)} aria-valuenow={Math.floor(currentTime.current)}
         onClick={seek} onKeyDown={(event) => {

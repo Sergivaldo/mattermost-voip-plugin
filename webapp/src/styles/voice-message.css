@@ -88,6 +88,10 @@
   color: var(--center-channel-color, #222);
 }
 .MattermostVoiceMessages-messagePlayer audio { display: none; }
+.MattermostVoiceMessages-playerLoading,
+.MattermostVoiceMessages-playerError { font-size: 11px; line-height: 1.2; }
+.MattermostVoiceMessages-playerLoading { color: var(--center-channel-color, #555); }
+.MattermostVoiceMessages-playerError { color: var(--error-text, #c62828); }
 .MattermostVoiceMessages-playButton,
 .MattermostVoiceMessages-speedButton,
 .MattermostVoiceMessages-downloadButton {

@@ -2,6 +2,9 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
+## Novidades da versão 0.3.12
+- Downloads de áudio em andamento são cancelados quando o player é desmontado.
+
 ## Novidades da versão 0.3.11
 - O cronômetro atualiza apenas seu próprio componente durante a gravação.
 

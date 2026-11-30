@@ -1,6 +1,5 @@
 export interface VoiceRecorderWriterCallbacks {
   onRecording: () => void;
-  onElapsed: (seconds: number) => void;
   onComplete: (blob: Blob | null, error?: string) => void;
 }
 
@@ -67,17 +66,13 @@ export default class VoiceRecorderWriter {
       };
 
       this.startedAt = Date.now();
-      this.callbacks.onElapsed(0);
       recorder.start();
       this.callbacks.onRecording();
       this.timer = window.setInterval(() => {
         const elapsed = Math.floor((Date.now() - this.startedAt) / 1000);
         if (elapsed >= maxRecordingSeconds) {
-          this.callbacks.onElapsed(maxRecordingSeconds);
           this.stop();
-          return;
         }
-        this.callbacks.onElapsed(elapsed);
       }, 1000);
     } catch (cause) {
       this.stopStream();

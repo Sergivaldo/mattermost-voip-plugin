@@ -18,6 +18,16 @@ const RecordingWaveform = React.memo((): JSX.Element => <div className="Mattermo
   )}
 </div>);
 
+const RecordingTimer = React.memo((): JSX.Element => {
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return <time className="MattermostVoiceMessages-timer">{formatTime(elapsed)}</time>;
+});
+
 export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX.Element {
   const [state, setState] = useState<RecorderState>({status: 'starting', blob: null, error: null, elapsed: 0});
   const controller = useRef<VoiceRecorderController | null>(null);
@@ -42,13 +52,13 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
     return () => URL.revokeObjectURL(url);
   }, [state.blob]);
 
-  const {status, blob, error, elapsed} = state;
+  const {status, blob, error} = state;
 
   function onRecording(): JSX.Element {
     return <RecorderControls>
       <DeleteRecordingButton onClick={onCancel} />
       <span className="MattermostVoiceMessages-recordingDot" aria-hidden="true" />
-      <time className="MattermostVoiceMessages-timer">{formatTime(elapsed)}</time>
+      <RecordingTimer />
       <RecordingWaveform />
       <StopRecordingButton onClick={() => controller.current?.stop()} />
     </RecorderControls>;

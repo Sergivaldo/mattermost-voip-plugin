@@ -6,11 +6,10 @@ export interface RecorderState {
   status: RecorderStatus;
   blob: Blob | null;
   error: string | null;
-  elapsed: number;
 }
 
 export default class VoiceRecorderController {
-  private state: RecorderState = {status: 'starting', blob: null, error: null, elapsed: 0};
+  private state: RecorderState = {status: 'starting', blob: null, error: null};
   private readonly writer: VoiceRecorderWriter;
   private readonly sender: VoiceRecorderSender;
   private disposed = false;
@@ -23,7 +22,6 @@ export default class VoiceRecorderController {
     this.sender = new VoiceRecorderSender(channelId);
     this.writer = new VoiceRecorderWriter({
       onRecording: () => this.update({status: 'recording'}),
-      onElapsed: (elapsed) => this.update({elapsed}),
       onComplete: (blob, error) => this.update({status: 'preview', blob, error: error || null}),
     });
   }

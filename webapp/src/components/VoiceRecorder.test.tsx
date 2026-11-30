@@ -12,14 +12,16 @@ class MockMediaRecorder {
   static isTypeSupported = vi.fn(() => true);
   static emitAudio = true;
   static instance: MockMediaRecorder;
+  static options: MediaRecorderOptions | undefined;
   readonly mimeType = 'audio/webm;codecs=opus';
   state: RecordingState = 'inactive';
   ondataavailable: ((event: BlobEvent) => void) | null = null;
   onerror: ((event: Event) => void) | null = null;
   onstop: ((event: Event) => void) | null = null;
 
-  constructor() {
+  constructor(_stream?: MediaStream, options?: MediaRecorderOptions) {
     MockMediaRecorder.instance = this;
+    MockMediaRecorder.options = options;
   }
 
   start(): void {
@@ -76,11 +78,23 @@ describe('VoiceComposerBanner recorder flow', () => {
 
     await act(async () => { await Promise.resolve(); });
     expect(getUserMedia).toHaveBeenCalledWith({audio: true});
+    expect(MockMediaRecorder.options?.audioBitsPerSecond).toBe(24_000);
     expect(screen.getByRole('button', {name: 'Parar gravação'})).toBeTruthy();
     expect(screen.getByText('00:00')).toBeTruthy();
 
     await act(async () => { await vi.advanceTimersByTimeAsync(1100); });
     expect(screen.getByText('00:01')).toBeTruthy();
+  });
+
+  it('shows a circular progress indicator while waiting for microphone access', async () => {
+    getUserMedia.mockReturnValue(new Promise(() => undefined));
+    const {container} = render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    fireEvent.click(screen.getByRole('button', {name: 'Gravar mensagem de voz'}));
+
+    const status = await screen.findByRole('status', {name: 'Aguardando o microfone'});
+    expect(status.querySelector('.MattermostVoiceMessages-progressIndicator')).toBeTruthy();
+    expect(status.textContent).toBe('');
+    expect(container.querySelector('.MattermostVoiceMessages-recorder.is-starting')).toBeTruthy();
   });
 
   it('shows an audio preview after stop and sends it when requested', async () => {
@@ -95,6 +109,23 @@ describe('VoiceComposerBanner recorder flow', () => {
 
     fireEvent.click(screen.getByRole('button', {name: 'Enviar áudio'}));
     await waitFor(() => expect(sendVoiceMessageMock).toHaveBeenCalledWith('channel-1', expect.any(Blob)));
+    expect(await screen.findByRole('button', {name: 'Gravar mensagem de voz'})).toBeTruthy();
+  });
+
+  it('shows a circular progress indicator while the audio is being sent', async () => {
+    let finishSend: (() => void) | undefined;
+    sendVoiceMessageMock.mockImplementation(() => new Promise<void>((resolve) => { finishSend = resolve; }));
+    render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+    fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
+    await screen.findByLabelText('Prévia da mensagem de voz');
+    fireEvent.click(screen.getByRole('button', {name: 'Enviar áudio'}));
+
+    const status = await screen.findByRole('status', {name: 'Enviando áudio'});
+    expect(status.querySelector('.MattermostVoiceMessages-progressIndicator')).toBeTruthy();
+    expect(status.textContent).toBe('');
+
+    finishSend?.();
     expect(await screen.findByRole('button', {name: 'Gravar mensagem de voz'})).toBeTruthy();
   });
 

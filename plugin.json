@@ -2,7 +2,7 @@
   "id": "com.example.mattermost-voice-messages",
   "name": "Voice Messages",
   "description": "Record and play voice messages in Mattermost Web and Desktop.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "min_server_version": "11.7.0",
   "server": {
     "executables": {

@@ -5,11 +5,13 @@ export interface AudioMetadata {
   waveform: number[];
 }
 
+const metadataByBlob = new WeakMap<Blob, Promise<AudioMetadata>>();
+
 export function waveformToHeights(waveform: number[]): number[] {
   return waveform.map((value) => Math.max(4, Math.round(value / 255 * 28)));
 }
 
-export async function readAudioMetadata(blob: Blob): Promise<AudioMetadata> {
+async function decodeAudioMetadata(blob: Blob): Promise<AudioMetadata> {
   const context = new AudioContext();
   try {
     const decoded = await context.decodeAudioData(await blob.arrayBuffer());
@@ -33,4 +35,16 @@ export async function readAudioMetadata(blob: Blob): Promise<AudioMetadata> {
   } finally {
     await context.close();
   }
+}
+
+export function readAudioMetadata(blob: Blob): Promise<AudioMetadata> {
+  const cached = metadataByBlob.get(blob);
+  if (cached) return cached;
+
+  const pending = decodeAudioMetadata(blob).catch((error: unknown) => {
+    metadataByBlob.delete(blob);
+    throw error;
+  });
+  metadataByBlob.set(blob, pending);
+  return pending;
 }

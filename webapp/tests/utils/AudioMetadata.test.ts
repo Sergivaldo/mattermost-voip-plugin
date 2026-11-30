@@ -1,8 +1,33 @@
-import {describe, expect, it} from 'vitest';
-import {waveformToHeights} from '../../src/utils/AudioMetadata';
+import {afterEach, describe, expect, it, vi} from 'vitest';
+import {readAudioMetadata, waveformToHeights} from '../../src/utils/AudioMetadata';
 
 describe('waveformToHeights', () => {
   it('scales waveform intensities to visible bar heights', () => {
     expect(waveformToHeights([0, 128, 255])).toEqual([4, 14, 28]);
+  });
+});
+
+describe('readAudioMetadata', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('decodes the same blob only once while metadata is cached', async () => {
+    const decodeAudioData = vi.fn(async () => ({
+      duration: 1,
+      length: 2,
+      numberOfChannels: 1,
+      getChannelData: () => new Float32Array([0.25, 0.5]),
+    }));
+    class MockAudioContext {
+      decodeAudioData = decodeAudioData;
+      close = vi.fn(async () => undefined);
+    }
+    vi.stubGlobal('AudioContext', MockAudioContext);
+    const blob = new Blob(['audio']);
+
+    const first = await readAudioMetadata(blob);
+    const second = await readAudioMetadata(blob);
+
+    expect(second).toBe(first);
+    expect(decodeAudioData).toHaveBeenCalledTimes(1);
   });
 });

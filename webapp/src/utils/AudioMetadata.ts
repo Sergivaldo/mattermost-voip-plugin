@@ -1,0 +1,32 @@
+const waveformBars = 48;
+
+export interface AudioMetadata {
+  duration: number;
+  waveform: number[];
+}
+
+export async function readAudioMetadata(blob: Blob): Promise<AudioMetadata> {
+  const context = new AudioContext();
+  try {
+    const decoded = await context.decodeAudioData(await blob.arrayBuffer());
+    const peaks = Array.from({length: waveformBars}, (_, barIndex) => {
+      const start = Math.floor(barIndex * decoded.length / waveformBars);
+      const end = Math.max(start + 1, Math.floor((barIndex + 1) * decoded.length / waveformBars));
+      let peak = 0;
+      for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
+        const samples = decoded.getChannelData(channel);
+        for (let sampleIndex = start; sampleIndex < Math.min(end, samples.length); sampleIndex++) {
+          peak = Math.max(peak, Math.abs(samples[sampleIndex]));
+        }
+      }
+      return peak;
+    });
+    const maximum = Math.max(...peaks, 0.001);
+    return {
+      duration: decoded.duration,
+      waveform: peaks.map((peak) => Math.max(0, Math.min(255, Math.round(Math.sqrt(peak / maximum) * 255)))),
+    };
+  } finally {
+    await context.close();
+  }
+}

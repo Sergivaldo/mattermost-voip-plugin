@@ -1,5 +1,6 @@
 import {Client4} from 'mattermost-redux/client';
 import {PLUGIN_ID} from '../manifest';
+import {readAudioMetadata} from '../utils/AudioMetadata';
 
 interface UploadResponse {
   file_infos?: Array<{id: string}>;
@@ -41,6 +42,12 @@ async function responseError(response: Response): Promise<string> {
 }
 
 export async function sendVoiceMessage(channelId: string, audio: Blob): Promise<void> {
+  let metadata: {duration: number; waveform: number[]} | undefined;
+  try {
+    metadata = await readAudioMetadata(audio);
+  } catch {
+    // Preserve sending on browsers that cannot decode the recorded container.
+  }
   const form = new FormData();
   form.append('channel_id', channelId);
   form.append('files', audio, `voice-message-${Date.now()}.${extensionForMimeType(audio.type)}`);
@@ -58,7 +65,7 @@ export async function sendVoiceMessage(channelId: string, audio: Blob): Promise<
   const createPost = await fetch(path(`/plugins/${PLUGIN_ID}/voice-posts`), Client4.getOptions({
     method: 'post',
     headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({channel_id: channelId, file_ids: [fileId]})
+    body: JSON.stringify({channel_id: channelId, file_ids: [fileId], ...metadata})
   }));
   if (!createPost.ok) throw new Error(await responseError(createPost));
 }

@@ -5,7 +5,7 @@ import (
 )
 
 func TestNewVoicePostStoresFileIDWithoutAttachment(t *testing.T) {
-	post := newVoicePost("user-1", "channel-1", "file-1")
+	post := newVoicePost("user-1", "channel-1", "file-1", 12.8, []int{0, 99})
 
 	if post.Type != voicePostType {
 		t.Fatalf("post type = %q, want %q", post.Type, voicePostType)

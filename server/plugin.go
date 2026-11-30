@@ -18,12 +18,22 @@ type Plugin struct {
 type createVoicePostRequest struct {
 	ChannelID string   `json:"channel_id"`
 	FileIDs   []string `json:"file_ids"`
+	Duration  float64  `json:"duration"`
+	Waveform  []int    `json:"waveform"`
 }
 
-func newVoicePost(userID, channelID, fileID string) *model.Post {
+
+func newVoicePost(userID, channelID, fileID string, duration float64, waveform []int) *model.Post {
+	props := map[string]interface{}{"voice_file_id": fileID}
+	if duration > 0 {
+		props["voice_duration"] = duration
+	}
+	if len(waveform) == 48 {
+		props["voice_waveform"] = waveform
+	}
 	return &model.Post{
 		UserId: userID, ChannelId: channelID, Message: "", Type: voicePostType,
-		Props: map[string]interface{}{"voice_file_id": fileID},
+		Props: props,
 	}
 }
 
@@ -58,6 +68,16 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		http.Error(w, "channel_id and exactly one file_id are required", http.StatusBadRequest)
 		return
 	}
+	if input.Duration < 0 || input.Duration > 24*60*60 || (len(input.Waveform) != 0 && len(input.Waveform) != 48) {
+		http.Error(w, "invalid audio metadata", http.StatusBadRequest)
+		return
+	}
+	for _, value := range input.Waveform {
+		if value < 0 || value > 255 {
+			http.Error(w, "invalid audio metadata", http.StatusBadRequest)
+			return
+		}
+	}
 
 	fileInfo, appErr := p.API.GetFileInfo(input.FileIDs[0])
 	if appErr != nil || fileInfo == nil {
@@ -78,7 +98,7 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	post, appErr := p.API.CreatePost(newVoicePost(userID, input.ChannelID, input.FileIDs[0]))
+	post, appErr := p.API.CreatePost(newVoicePost(userID, input.ChannelID, input.FileIDs[0], input.Duration, input.Waveform))
 	if appErr != nil {
 		http.Error(w, "Mattermost rejected the voice post", http.StatusForbidden)
 		return

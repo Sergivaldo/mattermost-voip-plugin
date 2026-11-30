@@ -36,19 +36,18 @@ afterEach(() => {
 });
 
 describe('VoiceAudioPlayer', () => {
-  it('defers waveform decoding until playback starts', async () => {
+  it('shows a preview waveform before playback starts', async () => {
     useMockAudioContext();
-    const {container} = render(<VoiceAudioPlayer src="blob:voice-preview" audioBlob={new Blob(['sample'])} ariaLabel="Prévia" />);
     const decode = vi.spyOn(MockAudioContext.prototype, 'decodeAudioData');
+    const {container} = render(<VoiceAudioPlayer src="blob:voice-preview" audioBlob={new Blob(['sample'])} ariaLabel="Prévia" />);
     const audio = screen.getByLabelText('Prévia') as HTMLAudioElement;
     Object.defineProperty(audio, 'play', {configurable: true, value: vi.fn(async () => undefined)});
 
     const waveform = container.querySelector('.MattermostVoiceMessages-messageWaveform') as HTMLElement;
     expect(audio.preload).toBe('none');
-    expect(decode).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
     await waitFor(() => expect(waveform.querySelectorAll('i')).toHaveLength(48));
     expect(decode).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
 
     const bars = waveform.querySelectorAll('i');
     expect(bars[0].style.getPropertyValue('--bar-height')).not.toBe(bars[47].style.getPropertyValue('--bar-height'));
@@ -153,7 +152,7 @@ describe('VoiceAudioPlayer', () => {
     const audio = screen.getByLabelText('Prévia') as HTMLAudioElement;
     Object.defineProperty(audio, 'play', {configurable: true, value: vi.fn(async () => undefined)});
 
-    expect(decodeAudioData).not.toHaveBeenCalled();
+    await waitFor(() => expect(decodeAudioData).toHaveBeenCalledOnce());
     fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
     await waitFor(() => expect(decodeAudioData).toHaveBeenCalledOnce());
     await waitFor(() => expect(container.querySelector('.MattermostVoiceMessages-staticProgress')).toBeTruthy());

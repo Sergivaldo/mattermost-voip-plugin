@@ -6,11 +6,15 @@ import VoiceAudioPlayer from './VoiceAudioPlayer';
 export default function VoiceMessagePost({post}: {post: Post}): JSX.Element {
   const propFileId = post.props?.voice_file_id;
   const fileId = typeof propFileId === 'string' ? propFileId : post.file_ids?.[0];
+  const duration = post.props?.voice_duration;
+  const waveform = post.props?.voice_waveform;
+  const storedDuration = typeof duration === 'number' && Number.isFinite(duration) ? duration : undefined;
+  const storedWaveform = Array.isArray(waveform) && waveform.length === 48 && waveform.every((value) => typeof value === 'number' && value >= 0 && value <= 255) ? waveform as number[] : undefined;
   if (!fileId) return <div className="MattermostVoiceMessages-post">Áudio indisponível.</div>;
   return (
     <div className="MattermostVoiceMessages-post">
       {post.message && <p>{post.message}</p>}
-      <VoiceAudioPlayer src={getVoiceFileURL(fileId)} ariaLabel="Mensagem de voz" />
+      <VoiceAudioPlayer src={getVoiceFileURL(fileId)} ariaLabel="Mensagem de voz" storedDuration={storedDuration} storedWaveform={storedWaveform} />
     </div>
   );
 }

@@ -3,34 +3,11 @@ import {Client4} from 'mattermost-redux/client';
 import {PlayAudioButton} from './IconButtons';
 import {DownloadIcon} from './icons';
 import {formatTime} from '../utils/DateTimeUtils';
+import {readAudioMetadata} from '../utils/AudioMetadata';
 
 const barCount = 48;
 
-async function createWaveform(audioBlob: Blob): Promise<number[]> {
-  const data = await audioBlob.arrayBuffer();
-  const context = new AudioContext();
-  try {
-    const decoded = await context.decodeAudioData(data);
-    const peaks = Array.from({length: barCount}, (_, barIndex) => {
-      const start = Math.floor(barIndex * decoded.length / barCount);
-      const end = Math.max(start + 1, Math.floor((barIndex + 1) * decoded.length / barCount));
-      let peak = 0;
-      for (let channel = 0; channel < decoded.numberOfChannels; channel++) {
-        const samples = decoded.getChannelData(channel);
-        for (let sampleIndex = start; sampleIndex < Math.min(end, samples.length); sampleIndex++) {
-          peak = Math.max(peak, Math.abs(samples[sampleIndex]));
-        }
-      }
-      return peak;
-    });
-    const maximum = Math.max(...peaks, 0.001);
-    return peaks.map((peak) => Math.max(4, Math.round(Math.sqrt(peak / maximum) * 28)));
-  } finally {
-    await context.close();
-  }
-}
-
-export default function VoiceAudioPlayer({src, ariaLabel, audioBlob}: {src: string; ariaLabel: string; audioBlob?: Blob}): JSX.Element {
+export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDuration, storedWaveform}: {src: string; ariaLabel: string; audioBlob?: Blob; storedDuration?: number; storedWaveform?: number[]}): JSX.Element {
   const audio = useRef<HTMLAudioElement>(null);
   const waveform = useRef<HTMLDivElement>(null);
   const timeLabel = useRef<HTMLTimeElement>(null);
@@ -38,9 +15,9 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob}: {src: stri
   const waveformRequested = useRef(false);
   const sourceGeneration = useRef(0);
   const objectURL = useRef<string | null>(null);
-  const [waveformHeights, setWaveformHeights] = useState<number[]>([]);
+  const [waveformHeights, setWaveformHeights] = useState<number[]>(storedWaveform?.length === barCount ? storedWaveform : []);
   const [playing, setPlaying] = useState(false);
-  const [duration, setDuration] = useState(0);
+  const [duration, setDuration] = useState(storedDuration || 0);
   const [speedIndex, setSpeedIndex] = useState(0);
   const progress = duration ? currentTime.current / duration : 0;
   const speed = [1, 1.5, 2][speedIndex];
@@ -49,16 +26,27 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob}: {src: stri
     sourceGeneration.current += 1;
     waveformRequested.current = false;
     currentTime.current = 0;
-    setDuration(0);
+    setDuration(storedDuration && storedDuration > 0 ? storedDuration : 0);
     setPlaying(false);
-    setWaveformHeights([]);
+    setWaveformHeights(storedWaveform?.length === barCount ? storedWaveform.map((value) => Math.max(4, Math.round(value / 255 * 28))) : []);
     if (objectURL.current) URL.revokeObjectURL(objectURL.current);
     objectURL.current = null;
     return () => {
       if (objectURL.current) URL.revokeObjectURL(objectURL.current);
       objectURL.current = null;
     };
-  }, [src, audioBlob]);
+  }, [src, audioBlob, storedDuration, storedWaveform]);
+
+  useEffect(() => {
+    if (!audioBlob || storedWaveform?.length === barCount) return;
+    let cancelled = false;
+    void readAudioMetadata(audioBlob).then((metadata) => {
+      if (cancelled) return;
+      if (!storedDuration && Number.isFinite(metadata.duration) && metadata.duration > 0) setDuration(metadata.duration);
+      setWaveformHeights(metadata.waveform.map((value) => Math.max(4, Math.round(value / 255 * 28))));
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [audioBlob, storedDuration, storedWaveform]);
 
   async function loadAndPlay(): Promise<void> {
     if (!audio.current || waveformRequested.current) return;
@@ -72,7 +60,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob}: {src: stri
         blob = await response.blob();
       }
       if (generation !== sourceGeneration.current || !audio.current) return;
-      const waveform = createWaveform(blob).catch(() => [] as number[]);
+      const waveform = waveformHeights.length ? Promise.resolve(waveformHeights) : readAudioMetadata(blob).then((metadata) => metadata.waveform.map((value) => Math.max(4, Math.round(value / 255 * 28)))).catch(() => [] as number[]);
       if (!audioBlob) {
         objectURL.current = URL.createObjectURL(blob);
         audio.current.src = objectURL.current;
@@ -147,7 +135,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob}: {src: stri
           return <i key={index} style={{'--bar-height': `${height}px`, '--bar-progress': `${barProgress * 100}%`} as React.CSSProperties} />;
         }) : <i className="MattermostVoiceMessages-staticProgress" style={{'--bar-progress': `${progress * 100}%`} as React.CSSProperties} />}
       </div>
-      <time ref={timeLabel} className="MattermostVoiceMessages-audioTime">{formatTime(currentTime.current)}</time>
+      <time ref={timeLabel} className="MattermostVoiceMessages-audioTime">{formatTime(currentTime.current || duration)}</time>
       <button className="MattermostVoiceMessages-speedButton" type="button" onClick={changeSpeed} aria-label={`Velocidade ${speed}x`}>{speed}x</button>
       <a className="MattermostVoiceMessages-downloadButton" href={src} download aria-label="Baixar áudio" title="Baixar áudio">
         <DownloadIcon />

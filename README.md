@@ -1,6 +1,13 @@
-# Mattermost Voice Messages — scaffold inicial
+# Mattermost Voice Messages
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
+
+## Novidades da versão 0.2.0
+- Player próprio para mensagens e prévias, com velocidade de reprodução e download.
+- Forma de onda calculada a partir do áudio, com progresso do trecho ouvido.
+- Ícones de microfone, reprodução, pausa, envio, lixeira e download da biblioteca do Mattermost.
+- Indicadores circulares nos estados de espera pelo microfone e envio.
+- Gravação configurada para solicitar 24 kb/s; a taxa efetiva pode variar conforme o navegador.
 
 ## Premissas iniciais
 - Mattermost Server mínimo: 11.7.0 (ajustar à versão real)

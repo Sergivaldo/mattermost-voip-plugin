@@ -1,0 +1,61 @@
+# Histórico de versões
+
+## 0.3.15
+- O MediaRecorder entrega blocos de áudio a cada segundo, reduzindo os dados acumulados internamente antes do encerramento.
+
+## 0.3.14
+- A análise dos áudios reutiliza um contexto de baixa taxa e o suspende quando fica ocioso.
+
+## 0.3.13
+- A geração da forma de onda decodifica o áudio em baixa taxa de amostragem para reduzir memória.
+
+## 0.3.12
+- Downloads de áudio em andamento são cancelados quando o player é desmontado.
+
+## 0.3.11
+- O cronômetro atualiza apenas seu próprio componente durante a gravação.
+
+## 0.3.10
+- Gravações são encerradas automaticamente após cinco minutos para limitar o uso de memória.
+
+## 0.3.9
+- Metadados de cada áudio são decodificados uma única vez e reutilizados na prévia, no envio e na reprodução.
+
+## 0.3.8
+- Player usa o indicador circular durante o carregamento do áudio.
+- Falhas na gravação e no envio mantêm as ações de recuperação disponíveis.
+
+## 0.3.7
+- Container do player com cantos mais retos, alinhado ao padrão visual do Mattermost.
+
+## 0.3.6
+- Erros de permissão e disponibilidade do microfone explicam como corrigir o problema.
+- Falhas de gravação e envio orientam uma nova tentativa, preservando o áudio capturado.
+
+## 0.3.5
+- Lógica de reprodução e gerenciamento da fonte de áudio encapsulados no controller do player.
+
+## 0.3.4
+- Barra de progresso do player extraída para um componente reutilizável.
+
+## 0.3.3
+- Player exibe carregamento e informa quando não consegue reproduzir o áudio.
+
+## 0.3.1
+- Duração e forma de onda de 48 barras (intensidades de 0 a 255) são salvas nas propriedades do post.
+- A forma de onda da prévia é calculada localmente e mostrada antes do envio ou da reprodução.
+- Mensagens novas exibem duração e forma de onda sem baixar o áudio para gerar esses dados.
+
+## 0.3.0
+- Download e geração da forma de onda adiados até o usuário reproduzir o áudio; os mesmos bytes são reutilizados para tocar e desenhar as barras.
+- Replay reutiliza o objeto local enquanto o player permanece montado, sem nova requisição.
+- Atualização do progresso do player sem re-renderizar todo o componente a cada evento de tempo.
+- Timer do gravador atualizado uma vez por segundo; barras decorativas memorizadas para evitar recriação em cada atualização.
+- Ao trocar a fonte, o player reinicia o progresso e libera a URL temporária anterior.
+
+## 0.2.0
+- Player próprio para mensagens e prévias, com velocidade de reprodução e download.
+- Forma de onda calculada a partir do áudio, com progresso do trecho ouvido.
+- Ícones de microfone, reprodução, pausa, envio, lixeira e download da biblioteca do Mattermost.
+- Indicadores circulares nos estados de espera pelo microfone e envio.
+- Gravação configurada para solicitar 24 kb/s; a taxa efetiva pode variar conforme o navegador.

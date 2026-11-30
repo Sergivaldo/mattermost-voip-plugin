@@ -2,6 +2,9 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
+## Novidades da versão 0.3.3
+- Player exibe carregamento e informa quando não consegue reproduzir o áudio.
+
 ## Novidades da versão 0.3.1
 - Duração e forma de onda de 48 barras (intensidades de 0 a 255) são salvas nas propriedades do post.
 - A forma de onda da prévia é calculada localmente e mostrada antes do envio ou da reprodução.

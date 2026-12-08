@@ -2,8 +2,8 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
-## Novidades da versão 0.3.20
-- Simplifica componentes do gravador e do player removendo wrappers intermediários redundantes e código legado.
+## Novidades da versão 0.3.21
+- Consolida regras duplicadas, remove seletores sem uso e elimina overrides `!important` na folha de estilos do plugin.
 
 ## Premissas iniciais
 - Mattermost Server mínimo: 11.7.0 (ajustar à versão real)

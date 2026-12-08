@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.21
+- Consolida regras duplicadas, remove seletores sem uso e elimina overrides `!important` na folha de estilos do plugin.
+
 ## 0.3.20
 - Simplifica componentes do gravador e do player removendo wrappers intermediários redundantes e código legado.
 

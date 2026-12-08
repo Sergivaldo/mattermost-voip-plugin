@@ -2,8 +2,8 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
-## Novidades da versão 0.3.23
-- Reenvio após falha parcial reutiliza o arquivo já enviado para evitar arquivos órfãos duplicados no servidor.
+## Novidades da versão 0.3.24
+- Player mantém o estado e o progresso da reprodução ativa quando as propriedades do post são atualizadas pelo servidor.
 
 ## Premissas iniciais
 - Mattermost Server mínimo: 11.7.0 (ajustar à versão real)

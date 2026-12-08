@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.24
+- Player mantém o estado e o progresso da reprodução ativa quando as propriedades do post são atualizadas pelo servidor.
+
 ## 0.3.23
 - Reenvio após falha parcial reutiliza o arquivo já enviado para evitar arquivos órfãos duplicados no servidor.
 

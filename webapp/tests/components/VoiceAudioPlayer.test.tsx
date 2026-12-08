@@ -257,6 +257,49 @@ describe('VoiceAudioPlayer', () => {
     expect(audio.currentTime).toBe(2.5);
   });
 
+  it('supports pointer dragging and prevents page scroll on arrow keys', () => {
+    render(<VoiceAudioPlayer src="/api/v4/files/file-drag" ariaLabel="Áudio arrastável" storedDuration={10} />);
+    const audio = screen.getByLabelText('Áudio arrastável') as HTMLAudioElement;
+    Object.defineProperty(audio, 'currentTime', {configurable: true, writable: true, value: 0});
+    const waveform = screen.getByRole('slider', {name: 'Progresso do áudio'});
+    waveform.getBoundingClientRect = () => ({left: 0, right: 200, top: 0, bottom: 32, width: 200, height: 32, x: 0, y: 0, toJSON: () => ({})});
+
+    fireEvent.pointerDown(waveform, {button: 0, clientX: 50, pointerId: 1});
+    expect(audio.currentTime).toBe(2.5);
+    fireEvent.pointerMove(waveform, {clientX: 150, pointerId: 1});
+    expect(audio.currentTime).toBe(7.5);
+    fireEvent.pointerUp(waveform, {pointerId: 1});
+
+    const arrowEvent = new KeyboardEvent('keydown', {key: 'ArrowLeft', bubbles: true, cancelable: true});
+    waveform.dispatchEvent(arrowEvent);
+    expect(arrowEvent.defaultPrevented).toBe(true);
+    expect(audio.currentTime).toBe(2.5);
+  });
+
+  it('applies a seek made before metadata loads once loadedmetadata fires', () => {
+    render(<VoiceAudioPlayer src="/api/v4/files/file-pending-seek" ariaLabel="Áudio pré-seek" storedDuration={20} />);
+    const audio = screen.getByLabelText('Áudio pré-seek') as HTMLAudioElement;
+    let storedTime = 0;
+    Object.defineProperty(audio, 'readyState', {configurable: true, value: 0});
+    Object.defineProperty(audio, 'currentTime', {
+      configurable: true,
+      get: () => storedTime,
+      set: (value: number) => {
+        if (audio.readyState > 0) storedTime = value;
+      },
+    });
+
+    const waveform = screen.getByRole('slider', {name: 'Progresso do áudio'});
+    waveform.getBoundingClientRect = () => ({left: 0, right: 200, top: 0, bottom: 32, width: 200, height: 32, x: 0, y: 0, toJSON: () => ({})});
+    fireEvent.click(waveform, {clientX: 100});
+    expect(screen.getByText('00:10')).toBeTruthy();
+    expect(storedTime).toBe(0);
+
+    Object.defineProperty(audio, 'readyState', {configurable: true, value: 1});
+    fireEvent.loadedMetadata(audio);
+    expect(storedTime).toBe(10);
+  });
+
   it('uses Mattermost play and pause icons without animating the waveform', async () => {
     useMockAudioContext();
     const {container} = render(<VoiceAudioPlayer src="blob:voice-preview" audioBlob={new Blob(['sample'])} ariaLabel="Prévia" />);

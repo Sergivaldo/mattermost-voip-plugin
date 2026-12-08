@@ -11,6 +11,7 @@ const barCount = 48;
 export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDuration, storedWaveform}: {src: string; ariaLabel: string; audioBlob?: Blob; storedDuration?: number; storedWaveform?: number[]}): JSX.Element {
   const audio = useRef<HTMLAudioElement>(null);
   const progressBar = useRef<HTMLDivElement>(null);
+  const pendingSeek = useRef<number | null>(null);
   const [timeLabel, setTimeLabel] = useState<number | null>(null);
   const controller = useRef<VoiceAudioPlayerController | null>(null);
   const [waveformHeights, setWaveformHeights] = useState<number[]>(storedWaveform?.length === barCount ? waveformToHeights(storedWaveform) : []);
@@ -22,6 +23,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   const speed = [1, 1.5, 2][speedIndex];
 
   useEffect(() => {
+    pendingSeek.current = null;
     setTimeLabel(null);
     setDuration(storedDuration && Number.isFinite(storedDuration) && storedDuration > 0 ? storedDuration : 0);
     setPlaying(false);
@@ -67,7 +69,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   }, [audioBlob, storedDuration, storedWaveform]);
 
   useEffect(() => {
-    updateProgressBars(progressBar.current, audio.current?.currentTime ?? 0, duration);
+    updateProgressBars(progressBar.current, pendingSeek.current ?? audio.current?.currentTime ?? 0, duration);
   }, [waveformHeights, duration]);
 
   function syncProgress(seconds: number): void {
@@ -90,13 +92,24 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   }
   function seek(seconds: number): void {
     if (!audio.current) return;
+    if (audio.current.readyState === 0) {
+      pendingSeek.current = seconds;
+    } else {
+      pendingSeek.current = null;
+    }
     audio.current.currentTime = seconds;
     syncProgress(seconds);
   }
   function seekBy(deltaSeconds: number): void {
     if (!audio.current || !duration) return;
-    const current = Number.isFinite(audio.current.currentTime) ? audio.current.currentTime : 0;
+    const current = pendingSeek.current ?? (Number.isFinite(audio.current.currentTime) ? audio.current.currentTime : 0);
     seek(Math.max(0, Math.min(duration, current + deltaSeconds)));
+  }
+  function applyPendingSeek(element: HTMLAudioElement): void {
+    if (pendingSeek.current === null) return;
+    const target = pendingSeek.current;
+    pendingSeek.current = null;
+    element.currentTime = target;
   }
   function changeSpeed(): void {
     setSpeedIndex(controller.current?.changeSpeed(audio.current, speedIndex) ?? speedIndex);
@@ -109,7 +122,10 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   return (
     <div className="MattermostVoiceMessages-messagePlayer">
       <audio ref={audio} src={src} preload="none" aria-label={ariaLabel}
-        onLoadedMetadata={(event) => updateDuration(event.currentTarget.duration)}
+        onLoadedMetadata={(event) => {
+          updateDuration(event.currentTarget.duration);
+          applyPendingSeek(event.currentTarget);
+        }}
         onDurationChange={(event) => updateDuration(event.currentTarget.duration)}
         onTimeUpdate={(event) => syncProgress(event.currentTarget.currentTime)}
         onPlay={(event) => { controller.current?.onPlay(event.currentTarget); setPlaying(true); }}

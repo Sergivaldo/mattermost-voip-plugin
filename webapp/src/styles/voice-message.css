@@ -101,7 +101,10 @@
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton:hover {
   background: color-mix(in srgb, var(--center-channel-color, #222) 10%, transparent);
 }
-.MattermostVoiceMessages-messageWaveform { flex: 1 1 auto; width: auto; max-width: none; height: 32px; gap: 2px; cursor: pointer; }
+.MattermostVoiceMessages-messageWaveform {
+  flex: 1 1 auto; width: auto; max-width: none; height: 32px; gap: 2px;
+  cursor: pointer; touch-action: none; user-select: none;
+}
 .MattermostVoiceMessages-messageWaveform i {
   background: linear-gradient(to right, var(--button-bg, #166de0) 0 var(--bar-progress), var(--center-channel-color, #aaa) var(--bar-progress) 100%);
 }

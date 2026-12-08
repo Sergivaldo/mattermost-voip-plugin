@@ -37,17 +37,40 @@ const VoicePlayerProgressBar = React.forwardRef<HTMLDivElement, Props>(function 
   {duration, ariaValueNow, waveformHeights, onSeek, onSeekBy},
   ref,
 ): JSX.Element {
-  const seekTo = (event: React.MouseEvent<HTMLDivElement>): void => {
+  const dragging = React.useRef(false);
+  const seekAt = (element: HTMLDivElement, clientX: number): void => {
     if (!duration) return;
-    const bounds = event.currentTarget.getBoundingClientRect();
-    onSeek(Math.max(0, Math.min(1, (event.clientX - bounds.left) / bounds.width)) * duration);
+    const bounds = element.getBoundingClientRect();
+    if (!bounds.width) return;
+    onSeek(Math.max(0, Math.min(1, (clientX - bounds.left) / bounds.width)) * duration);
   };
   return <div ref={ref} className="MattermostVoiceMessages-waveform MattermostVoiceMessages-messageWaveform" role="slider" tabIndex={0}
-    aria-label="Progresso do áudio" aria-valuemin={0} aria-valuemax={Math.floor(duration)} aria-valuenow={ariaValueNow} onClick={seekTo}
+    aria-label="Progresso do áudio" aria-valuemin={0} aria-valuemax={Math.floor(duration)} aria-valuenow={ariaValueNow}
+    onClick={(event) => seekAt(event.currentTarget, event.clientX)}
+    onPointerDown={(event) => {
+      if (!duration || event.button > 0) return;
+      dragging.current = true;
+      event.currentTarget.setPointerCapture?.(event.pointerId);
+      seekAt(event.currentTarget, event.clientX);
+    }}
+    onPointerMove={(event) => {
+      if (!dragging.current) return;
+      seekAt(event.currentTarget, event.clientX);
+    }}
+    onPointerUp={(event) => {
+      dragging.current = false;
+      event.currentTarget.releasePointerCapture?.(event.pointerId);
+    }}
+    onPointerCancel={() => { dragging.current = false; }}
     onKeyDown={(event) => {
       if (!duration) return;
-      if (event.key === 'ArrowRight') onSeekBy(5);
-      if (event.key === 'ArrowLeft') onSeekBy(-5);
+      if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        onSeekBy(5);
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        onSeekBy(-5);
+      }
     }}>
     <WaveformBars waveformHeights={waveformHeights} />
   </div>;

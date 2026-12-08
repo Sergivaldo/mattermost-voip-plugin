@@ -54,13 +54,9 @@ describe('VoiceAudioPlayer', () => {
     expect(waveform.classList.contains('is-playing')).toBe(false);
   });
 
-  it('downloads a received audio once on play and reuses the local object URL', async () => {
-    useMockAudioContext();
-    const fetchMock = vi.fn(async () => ({ok: true, blob: async () => new Blob(['received audio'])} as Response));
+  it('starts received audio from its URL without waiting for a blob download', async () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal('fetch', fetchMock);
-    const createObjectURL = vi.fn(() => 'blob:cached-audio');
-    Object.defineProperty(URL, 'createObjectURL', {configurable: true, value: createObjectURL});
-    Object.defineProperty(URL, 'revokeObjectURL', {configurable: true, value: vi.fn()});
     const {container} = render(<VoiceAudioPlayer src="/api/v4/files/file-1" ariaLabel="Mensagem recebida" />);
     const audio = screen.getByLabelText('Mensagem recebida') as HTMLAudioElement;
     const play = vi.fn(async () => undefined);
@@ -71,52 +67,33 @@ describe('VoiceAudioPlayer', () => {
     expect(fetchMock).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
     await waitFor(() => expect(play).toHaveBeenCalledOnce());
-    await waitFor(() => expect(container.querySelectorAll('.MattermostVoiceMessages-messageWaveform i')).toHaveLength(48));
-    expect(fetchMock).toHaveBeenCalledOnce();
-    expect(createObjectURL).toHaveBeenCalledOnce();
+    expect(container.querySelector('.MattermostVoiceMessages-staticProgress')).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
 
     fireEvent.pause(audio);
     fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
-    expect(fetchMock).toHaveBeenCalledOnce();
+    await waitFor(() => expect(play).toHaveBeenCalledTimes(2));
   });
 
-  it('cancels an in-flight audio download when the player is removed', () => {
-    let requestSignal: AbortSignal | undefined;
-    vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
-      requestSignal = init?.signal as AbortSignal;
-      return new Promise<Response>(() => undefined);
-    }));
-    const {unmount} = render(<VoiceAudioPlayer src="/api/v4/files/file-2" ariaLabel="Mensagem recebida" />);
-    fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
-
-    unmount();
-
-    expect(requestSignal?.aborted).toBe(true);
-  });
-
-  it('shows loading while audio is fetched and clears it when playback begins', async () => {
-    let resolveFetch!: (response: Response) => void;
-    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((resolve) => { resolveFetch = resolve; })));
+  it('shows loading while native playback is waiting to start', async () => {
     const {container} = render(<VoiceAudioPlayer src="/api/v4/files/file-loading" ariaLabel="Áudio carregando" />);
     const audio = screen.getByLabelText('Áudio carregando') as HTMLAudioElement;
-    Object.defineProperty(URL, 'createObjectURL', {configurable: true, value: vi.fn(() => 'blob:loaded')});
-    Object.defineProperty(audio, 'load', {configurable: true, value: vi.fn()});
-    Object.defineProperty(audio, 'play', {configurable: true, value: vi.fn(async () => undefined)});
+    let resolvePlay!: () => void;
+    Object.defineProperty(audio, 'play', {configurable: true, value: vi.fn(() => new Promise<void>((resolve) => { resolvePlay = resolve; }))});
 
     fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
     expect(screen.getByRole('status').getAttribute('aria-label')).toBe('Carregando áudio');
     expect(container.querySelector('.MattermostVoiceMessages-progressIndicator')).toBeTruthy();
 
-    await act(async () => {
-      resolveFetch({ok: true, blob: async () => new Blob(['audio'])} as Response);
-    });
+    await act(async () => { resolvePlay(); });
     await waitFor(() => expect(container.querySelector('[role="status"]')).toBeNull());
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('shows a playback error when audio cannot be fetched', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ok: false, blob: async () => new Blob()} as Response)));
+  it('shows a playback error when native playback cannot start', async () => {
     render(<VoiceAudioPlayer src="/api/v4/files/file-error" ariaLabel="Áudio indisponível" />);
+    const audio = screen.getByLabelText('Áudio indisponível') as HTMLAudioElement;
+    Object.defineProperty(audio, 'play', {configurable: true, value: vi.fn(async () => { throw new Error('Playback failed'); })});
 
     fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
 

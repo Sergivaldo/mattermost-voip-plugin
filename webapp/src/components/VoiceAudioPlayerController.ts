@@ -1,5 +1,3 @@
-import {Client4} from 'mattermost-redux/client';
-
 let activeAudio: HTMLAudioElement | null = null;
 
 export interface PlayerStatus {
@@ -9,13 +7,9 @@ export interface PlayerStatus {
 
 export default class VoiceAudioPlayerController {
   private waveformRequested = false;
-  private generation = 0;
-  private objectURL: string | null = null;
-  private requestController: AbortController | null = null;
   private disposed = false;
 
   constructor(
-    private readonly src: string,
     private readonly audioBlob: Blob | undefined,
     private readonly audio: () => HTMLAudioElement | null,
     private readonly onStatus: (status: PlayerStatus) => void,
@@ -41,28 +35,20 @@ export default class VoiceAudioPlayerController {
     }
 
     this.waveformRequested = true;
-    const generation = this.generation;
     this.status({loading: true, error: false});
     try {
-      let blob = this.audioBlob;
-      if (!blob) {
-        this.requestController = new AbortController();
-        const response = await fetch(this.src, Client4.getOptions({method: 'get', signal: this.requestController.signal}));
-        if (!response.ok) throw new Error('Audio request failed');
-        blob = await response.blob();
-      }
-      if (this.disposed || generation !== this.generation || !this.audio()) return;
       if (!this.audioBlob) {
-        this.objectURL = URL.createObjectURL(blob);
-        audio.src = this.objectURL;
-        audio.load();
+        // Let the browser stream received audio directly from its authenticated URL.
+        await audio.play();
+        this.status({loading: false, error: false});
+        return;
       }
-      const waveform = waveformHeights.length ? Promise.resolve(waveformHeights) : readWaveform(blob).catch(() => []);
+      const waveform = waveformHeights.length ? Promise.resolve(waveformHeights) : readWaveform(this.audioBlob).catch(() => []);
       await audio.play();
       this.status({loading: false, error: false});
       this.onWaveform(await waveform);
     } catch {
-      if (!this.disposed && generation === this.generation) {
+      if (!this.disposed) {
         this.waveformRequested = false;
         this.status({loading: false, error: true});
         this.onWaveform([]);
@@ -91,11 +77,6 @@ export default class VoiceAudioPlayerController {
 
   dispose(): void {
     this.disposed = true;
-    this.generation += 1;
-    this.requestController?.abort();
-    this.requestController = null;
     if (activeAudio === this.audio()) activeAudio = null;
-    if (this.objectURL) URL.revokeObjectURL(this.objectURL);
-    this.objectURL = null;
   }
 }

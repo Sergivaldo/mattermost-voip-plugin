@@ -31,7 +31,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   }, [src, audioBlob, storedDuration, storedWaveform]);
 
   useEffect(() => {
-    const instance = new VoiceAudioPlayerController(src, audioBlob, () => audio.current, (status) => {
+    const instance = new VoiceAudioPlayerController(audioBlob, () => audio.current, (status) => {
       setLoading(status.loading);
       setError(status.error);
     }, setWaveformHeights);

@@ -1,3 +1,5 @@
+import {seedAudioMetadata} from '../utils/AudioMetadata';
+
 export interface VoiceRecorderWriterCallbacks {
   onRecording: () => void;
   onComplete: (blob: Blob | null, error?: string) => void;
@@ -6,6 +8,7 @@ export interface VoiceRecorderWriterCallbacks {
 const mimeTypes = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
 const audioBitrate = 24_000;
 const recordingChunkIntervalMs = 1_000;
+const peakSampleIntervalMs = 100;
 export const maxRecordingSeconds = 5 * 60;
 
 function microphoneError(cause: unknown): string {
@@ -26,6 +29,9 @@ export default class VoiceRecorderWriter {
   private recorder: MediaRecorder | null = null;
   private stream: MediaStream | null = null;
   private chunks: BlobPart[] = [];
+  private recordedPeaks: number[] = [];
+  private meterContext: AudioContext | null = null;
+  private meterTimer: number | null = null;
   private startedAt = 0;
   private timer: number | null = null;
   private disposed = false;
@@ -50,6 +56,7 @@ export default class VoiceRecorderWriter {
       }
       this.stream = stream;
       this.chunks = [];
+      this.recordedPeaks = [];
       const mimeType = mimeTypes.find((type) => MediaRecorder.isTypeSupported(type));
       const options: MediaRecorderOptions = {audioBitsPerSecond: audioBitrate};
       if (mimeType) options.mimeType = mimeType;
@@ -60,13 +67,20 @@ export default class VoiceRecorderWriter {
       recorder.onerror = () => this.complete(null, 'A gravação foi interrompida por um erro. Verifique o microfone e tente gravar novamente.');
       recorder.onstop = () => {
         const blob = new Blob(this.chunks, {type: recorder.mimeType || 'audio/webm'});
+        const peaks = this.recordedPeaks;
+        const duration = (Date.now() - this.startedAt) / 1000;
         this.chunks = [];
+        this.recordedPeaks = [];
         this.recorder = null;
         this.stopStream();
+        if (blob.size && peaks.length) {
+          seedAudioMetadata(blob, Math.max(0.1, duration), peaks);
+        }
         this.complete(blob.size ? blob : null, blob.size ? undefined : 'Nenhum áudio foi capturado.');
       };
 
       this.startedAt = Date.now();
+      this.startPeakSampler(stream);
       recorder.start(recordingChunkIntervalMs);
       this.callbacks.onRecording();
       this.timer = window.setInterval(() => {
@@ -93,7 +107,42 @@ export default class VoiceRecorderWriter {
     if (!this.disposed) this.callbacks.onComplete(blob, error);
   }
 
+  private startPeakSampler(stream: MediaStream): void {
+    if (typeof AudioContext === 'undefined') return;
+    try {
+      const context = new AudioContext();
+      const source = context.createMediaStreamSource(stream);
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 256;
+      source.connect(analyser);
+      const buffer = new Float32Array(analyser.fftSize);
+      const sample = (): void => {
+        analyser.getFloatTimeDomainData(buffer);
+        let peak = 0;
+        for (let i = 0; i < buffer.length; i++) {
+          peak = Math.max(peak, Math.abs(buffer[i]));
+        }
+        this.recordedPeaks.push(peak);
+      };
+      sample();
+      this.meterContext = context;
+      this.meterTimer = window.setInterval(sample, peakSampleIntervalMs);
+    } catch {
+      this.stopPeakSampler();
+    }
+  }
+
+  private stopPeakSampler(): void {
+    if (this.meterTimer !== null) window.clearInterval(this.meterTimer);
+    this.meterTimer = null;
+    if (this.meterContext) {
+      void this.meterContext.close().catch(() => undefined);
+      this.meterContext = null;
+    }
+  }
+
   private stopStream(): void {
+    this.stopPeakSampler();
     this.stream?.getTracks().forEach((track) => track.stop());
     this.stream = null;
   }

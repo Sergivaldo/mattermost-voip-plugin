@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {readAudioMetadata, waveformToHeights} from '../../src/utils/AudioMetadata';
+import {readAudioMetadata, seedAudioMetadata, waveformToHeights} from '../../src/utils/AudioMetadata';
 
 describe('waveformToHeights', () => {
   it('scales waveform intensities to visible bar heights', () => {
@@ -35,5 +35,22 @@ describe('readAudioMetadata', () => {
     expect(decodeAudioData).toHaveBeenCalledTimes(2);
     expect(contextCount).toBe(1);
     expect(requestedOptions?.sampleRate).toBe(4_000);
+  });
+
+  it('uses seeded live recording metadata without calling decodeAudioData', async () => {
+    const decodeAudioData = vi.fn();
+    vi.stubGlobal('AudioContext', class {
+      decodeAudioData = decodeAudioData;
+      close = vi.fn(async () => undefined);
+    });
+    const blob = new Blob(['live-recorded']);
+    seedAudioMetadata(blob, 4.2, [0.1, 0.5, 1.0]);
+
+    const metadata = await readAudioMetadata(blob);
+
+    expect(decodeAudioData).not.toHaveBeenCalled();
+    expect(metadata.duration).toBe(4.2);
+    expect(metadata.waveform).toHaveLength(48);
+    expect(metadata.waveform[47]).toBe(255);
   });
 });

@@ -28,6 +28,29 @@ export function waveformToHeights(waveform: number[]): number[] {
   return waveform.map((value) => Math.max(4, Math.round(value / 255 * 28)));
 }
 
+export function normalizeWaveformPeaks(rawPeaks: number[]): number[] {
+  const buckets = Array.from({length: waveformBars}, (_, barIndex) => {
+    if (!rawPeaks.length) return 0;
+    const start = Math.floor(barIndex * rawPeaks.length / waveformBars);
+    const end = Math.max(start + 1, Math.floor((barIndex + 1) * rawPeaks.length / waveformBars));
+    let peak = 0;
+    for (let i = start; i < Math.min(end, rawPeaks.length); i++) {
+      peak = Math.max(peak, rawPeaks[i]);
+    }
+    return peak;
+  });
+  const maximum = Math.max(...buckets, 0.001);
+  return buckets.map((peak) => Math.max(0, Math.min(255, Math.round(Math.sqrt(peak / maximum) * 255))));
+}
+
+export function seedAudioMetadata(blob: Blob, duration: number, rawPeaks: number[]): void {
+  if (!rawPeaks.length || !Number.isFinite(duration) || duration <= 0) return;
+  metadataByBlob.set(blob, Promise.resolve({
+    duration,
+    waveform: normalizeWaveformPeaks(rawPeaks),
+  }));
+}
+
 async function decodeAudioMetadata(blob: Blob): Promise<AudioMetadata> {
   const context = getMetadataAudioContext();
   activeDecodes += 1;
@@ -47,10 +70,9 @@ async function decodeAudioMetadata(blob: Blob): Promise<AudioMetadata> {
       }
       return peak;
     });
-    const maximum = Math.max(...peaks, 0.001);
     return {
       duration: decoded.duration,
-      waveform: peaks.map((peak) => Math.max(0, Math.min(255, Math.round(Math.sqrt(peak / maximum) * 255)))),
+      waveform: normalizeWaveformPeaks(peaks),
     };
   } finally {
     activeDecodes -= 1;

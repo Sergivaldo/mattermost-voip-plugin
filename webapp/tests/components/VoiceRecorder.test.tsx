@@ -6,6 +6,7 @@ import type {Channel} from '@mattermost/types/channels';
 import VoiceComposerBanner from '../../src/components/VoiceComposerBanner';
 import {sendVoiceMessage} from '../../src/api/voiceApi';
 import {maxRecordingSeconds} from '../../src/components/VoiceRecorderWriter';
+import {readAudioMetadata} from '../../src/utils/AudioMetadata';
 
 vi.mock('../../src/api/voiceApi', () => ({sendVoiceMessage: vi.fn()}));
 
@@ -72,6 +73,7 @@ describe('VoiceComposerBanner recorder flow', () => {
   afterEach(() => {
     cleanup();
     vi.useRealTimers();
+    vi.unstubAllGlobals();
   });
 
   it('starts recording immediately after clicking the microphone and advances the timer', async () => {
@@ -231,5 +233,37 @@ describe('VoiceComposerBanner recorder flow', () => {
     expect(styles).toMatch(/\.MattermostVoiceMessages-recorderControls\s*\{[^}]*margin-left:\s*auto/s);
     expect(styles).toMatch(/\.MattermostVoiceMessages-recorder\.is-recording,[\s\S]*?height:\s*44px/);
     expect(styles).toMatch(/\.MattermostVoiceMessages-recorder\.is-preview\s*\{[^}]*height:\s*44px/s);
+  });
+
+  it('seeds live waveform metadata during recording so decodeAudioData is skipped on preview', async () => {
+    const decodeAudioData = vi.fn();
+    const close = vi.fn(async () => undefined);
+    const getFloatTimeDomainData = vi.fn((target: Float32Array) => {
+      target.fill(0.5);
+    });
+    vi.stubGlobal('AudioContext', class {
+      createMediaStreamSource = vi.fn(() => ({connect: vi.fn()}));
+      createAnalyser = vi.fn(() => ({fftSize: 256, getFloatTimeDomainData}));
+      decodeAudioData = decodeAudioData;
+      close = close;
+    });
+
+    render(<VoiceComposerBanner channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+    fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
+    await screen.findByLabelText('Prévia da mensagem de voz');
+
+    const sentBlob = await new Promise<Blob>((resolve) => {
+      sendVoiceMessageMock.mockImplementationOnce(async (_channelId, blob) => {
+        resolve(blob);
+      });
+      fireEvent.click(screen.getByRole('button', {name: 'Enviar áudio'}));
+    });
+    const metadata = await readAudioMetadata(sentBlob);
+
+    expect(getFloatTimeDomainData).toHaveBeenCalled();
+    expect(close).toHaveBeenCalledOnce();
+    expect(decodeAudioData).not.toHaveBeenCalled();
+    expect(metadata.waveform).toHaveLength(48);
   });
 });

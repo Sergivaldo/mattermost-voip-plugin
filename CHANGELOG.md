@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.25
+- Gravador exibe o retorno visual real do microfone nas barras de áudio e mostra o limite de 5 minutos com destaque nos segundos finais.
+
 ## 0.3.24
 - Player mantém o estado e o progresso da reprodução ativa quando as propriedades do post são atualizadas pelo servidor.
 

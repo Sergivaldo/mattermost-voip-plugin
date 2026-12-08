@@ -241,6 +241,7 @@ describe('VoiceAttachmentRecorder flow', () => {
     expect(styles).toMatch(/\.MattermostVoiceMessages-recorderControls\s*\{[^}]*margin-left:\s*auto/s);
     expect(styles).toMatch(/\.MattermostVoiceMessages-recorder\.is-recording,[\s\S]*?height:\s*44px/);
     expect(styles).toMatch(/\.MattermostVoiceMessages-recorder\.is-preview\s*\{[^}]*height:\s*44px/s);
+    expect(styles).not.toContain('!important');
   });
 
   it('seeds live waveform metadata during recording so decodeAudioData is skipped on preview', async () => {

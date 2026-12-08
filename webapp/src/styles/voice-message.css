@@ -4,24 +4,12 @@
   height: 56px; margin-bottom: -56px; padding: 6px 24px 6px 0;
   background: var(--center-channel-bg, #fff);
 }
-.MattermostVoiceMessages-microphoneButton,
 .MattermostVoiceMessages-recorder button {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 32px;
+  display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; min-height: 32px;
   padding: 6px 10px; border: 1px solid var(--center-channel-color, #666);
   border-radius: 4px; background: var(--center-channel-bg, #fff);
   color: var(--center-channel-color, #222); cursor: pointer; font: inherit;
 }
-.MattermostVoiceMessages-microphoneButton {
-  width: 36px; height: 36px; justify-content: center; padding: 0;
-  border: 1px solid color-mix(in srgb, var(--center-channel-color, #222) 22%, transparent);
-  border-radius: var(--button-border-radius, 4px);
-  background: var(--center-channel-bg, #fff); color: var(--center-channel-color, #222);
-}
-.MattermostVoiceMessages-microphoneButton:hover {
-  border-color: var(--button-bg, #166de0);
-  background: var(--button-bg, #166de0); color: var(--button-color, #fff);
-}
-.MattermostVoiceMessages-microphoneButton .icon { font-size: 20px; line-height: 1; }
 .MattermostVoiceMessages-recorder {
   box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; min-height: 44px;
   color: var(--center-channel-color, #222);
@@ -34,14 +22,13 @@
 .MattermostVoiceMessages-recorder.is-preview {
   height: 44px; min-height: 44px; flex-wrap: nowrap;
 }
-.MattermostVoiceMessages-recorder button { flex: 0 0 auto; }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-deleteButton {
   width: 36px; height: 36px; justify-content: center; padding: 0; border: 0;
   background: transparent; color: var(--center-channel-color, #ddd);
 }
 .MattermostVoiceMessages-deleteButton:hover { background: transparent; color: var(--error-text, #e64b4b); }
 .MattermostVoiceMessages-stopButton .icon,
-.MattermostVoiceMessages-playButton .icon { font-size: 20px; line-height: 1; }
+.MattermostVoiceMessages-playButton .icon,
 .MattermostVoiceMessages-deleteButton .icon { font-size: 20px; line-height: 1; }
 .MattermostVoiceMessages-sendButton .icon { font-size: 18px; line-height: 1; }
 .MattermostVoiceMessages-recordingDot { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 50%; background: #e65362; }
@@ -68,8 +55,6 @@
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-stopButton:hover { background: #c83e4d; }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton:hover { background: var(--button-bg-hover, #145dbd); }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-messagePlayer { flex: 0 1 420px; width: 420px; min-width: 0; max-width: 420px; }
-.MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton { border-radius: var(--button-border-radius, 4px); background: var(--button-bg, #166de0); }
-.MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton:hover { background: var(--button-bg-hover, #145dbd); }
 .MattermostVoiceMessages-sending { display: inline-flex; align-items: center; justify-content: center; margin-left: auto; }
 .MattermostVoiceMessages-progressIndicator {
   display: block; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--center-channel-color, #222) 20%, transparent);
@@ -93,36 +78,32 @@
   color: var(--center-channel-color, #222);
 }
 .MattermostVoiceMessages-messagePlayer audio { display: none; }
-.MattermostVoiceMessages-playerError { font-size: 11px; line-height: 1.2; }
-.MattermostVoiceMessages-playerError { color: var(--error-text, #c62828); }
-.MattermostVoiceMessages-playButton,
-.MattermostVoiceMessages-speedButton,
-.MattermostVoiceMessages-downloadButton {
-  display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; border: 0;
-  background: transparent; color: inherit; cursor: pointer; font: inherit; text-decoration: none;
+.MattermostVoiceMessages-playerError { font-size: 11px; line-height: 1.2; color: var(--error-text, #c62828); }
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton,
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton,
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-downloadButton {
+  display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
+  min-height: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; text-decoration: none;
 }
-.MattermostVoiceMessages-playButton {
-  width: 30px; height: 30px; min-height: 0; padding: 0; border: 0; border-radius: 50%; font-size: 14px;
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton {
+  width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 14px;
 }
-.MattermostVoiceMessages-playButton:hover,
-.MattermostVoiceMessages-speedButton:hover { background: color-mix(in srgb, var(--center-channel-color, #222) 10%, transparent); }
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton {
+  padding: 4px; border-radius: 4px; font-size: 12px;
+}
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton:hover,
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton:hover {
+  background: color-mix(in srgb, var(--center-channel-color, #222) 10%, transparent);
+}
 .MattermostVoiceMessages-messageWaveform { flex: 1 1 auto; width: auto; max-width: none; height: 32px; gap: 2px; cursor: pointer; }
-.MattermostVoiceMessages-messageWaveform i { background: linear-gradient(to right, var(--button-bg, #166de0) 0 var(--bar-progress), var(--center-channel-color, #aaa) var(--bar-progress) 100%); }
-.MattermostVoiceMessages-staticProgress {
-  flex: 1 1 100%; max-width: none !important; height: 4px !important; border-radius: 4px !important;
-  opacity: .85 !important; animation: none !important;
+.MattermostVoiceMessages-messageWaveform i {
+  background: linear-gradient(to right, var(--button-bg, #166de0) 0 var(--bar-progress), var(--center-channel-color, #aaa) var(--bar-progress) 100%);
+}
+.MattermostVoiceMessages-messageWaveform .MattermostVoiceMessages-staticProgress {
+  flex: 1 1 100%; max-width: none; height: 4px; border-radius: 4px; opacity: .85; animation: none;
 }
 .MattermostVoiceMessages-audioTime { flex: 0 0 auto; font-size: 11px; font-variant-numeric: tabular-nums; }
-.MattermostVoiceMessages-speedButton {
-  min-height: 0; padding: 4px; border: 0; border-radius: 4px; font-size: 12px;
-}
-.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton,
-.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton {
-  min-height: 0; border: 0; background: transparent; color: inherit;
-}
-.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton { padding: 0; border-radius: 50%; font-size: 14px; }
-.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton { padding: 4px; border-radius: 4px; font-size: 12px; }
-.MattermostVoiceMessages-downloadButton {
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-downloadButton {
   width: 24px; height: 28px; border-radius: 4px; font-size: 16px;
 }
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-downloadButton:hover {

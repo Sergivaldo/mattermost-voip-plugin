@@ -34,4 +34,37 @@ describe('voiceApi', () => {
     });
     expect(capturedSignal).toBe(freshController.signal);
   });
+
+  it('notifies the uploaded file ID and skips re-uploading when retrying with uploadedFileId', async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({file_infos: [{id: 'uploaded-file-1'}]}),
+      } as unknown as Response)
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 500,
+        text: async () => 'post error',
+      } as unknown as Response)
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({id: 'post-1'}),
+      } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    let rememberedFileId: string | undefined;
+    await expect(sendVoiceMessage('channel-1', new Blob(['audio']), {
+      onUploaded: (fileId) => { rememberedFileId = fileId; },
+    })).rejects.toThrow('post error');
+
+    expect(rememberedFileId).toBe('uploaded-file-1');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/v4/files');
+    expect(fetchMock.mock.calls[1][0]).toContain('/voice-posts');
+
+    await sendVoiceMessage('channel-1', new Blob(['audio']), {uploadedFileId: rememberedFileId});
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls[2][0]).toContain('/voice-posts');
+    expect(JSON.parse(fetchMock.mock.calls[2][1].body as string).file_ids).toEqual(['uploaded-file-1']);
+  });
 });

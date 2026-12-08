@@ -12,6 +12,7 @@ export default class VoiceRecorderController {
   private state: RecorderState = {status: 'starting', blob: null, error: null};
   private readonly writer: VoiceRecorderWriter;
   private sendController: AbortController | null = null;
+  private uploadedFileId: string | null = null;
   private disposed = false;
 
   constructor(
@@ -32,6 +33,7 @@ export default class VoiceRecorderController {
   }
 
   async start(): Promise<void> {
+    this.uploadedFileId = null;
     this.update({status: 'starting', error: null});
     await this.writer.start();
   }
@@ -48,8 +50,13 @@ export default class VoiceRecorderController {
     this.sendController = controller;
     this.update({status: 'sending', error: null});
     try {
-      await sendVoiceMessage(this.channelId, blob, {signal: controller.signal});
+      await sendVoiceMessage(this.channelId, blob, {
+        signal: controller.signal,
+        uploadedFileId: this.uploadedFileId ?? undefined,
+        onUploaded: (fileId) => { this.uploadedFileId = fileId; },
+      });
       if (this.disposed) return;
+      this.uploadedFileId = null;
       this.update({blob: null});
       this.onSent();
     } catch (cause) {

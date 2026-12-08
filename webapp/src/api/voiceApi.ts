@@ -43,11 +43,33 @@ async function responseError(response: Response): Promise<string> {
 
 export interface SendVoiceMessageOptions {
   signal?: AbortSignal;
+  uploadedFileId?: string;
+  onUploaded?: (fileId: string) => void;
 }
 
 function isAbortError(cause: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted) return true;
   return typeof cause === 'object' && cause !== null && 'name' in cause && (cause as {name?: unknown}).name === 'AbortError';
+}
+
+async function uploadVoiceFile(channelId: string, audio: Blob, signal?: AbortSignal): Promise<string> {
+  const form = new FormData();
+  form.append('channel_id', channelId);
+  form.append('files', audio, `voice-message-${Date.now()}.${extensionForMimeType(audio.type)}`);
+
+  let upload: Response;
+  try {
+    upload = await fetch(path('/api/v4/files'), Client4.getOptions({method: 'post', body: form, signal}));
+  } catch (cause) {
+    if (isAbortError(cause, signal)) throw cause;
+    throw new Error('O envio foi interrompido. Verifique sua conexão e tente enviar novamente.');
+  }
+  if (!upload.ok) throw new Error(await responseError(upload));
+
+  const body = await upload.json() as UploadResponse;
+  const fileId = body.file_infos?.[0]?.id;
+  if (!fileId) throw new Error('Mattermost did not return an uploaded file ID.');
+  return fileId;
 }
 
 export async function sendVoiceMessage(channelId: string, audio: Blob, options?: SendVoiceMessageOptions): Promise<void> {
@@ -58,22 +80,12 @@ export async function sendVoiceMessage(channelId: string, audio: Blob, options?:
     // Preserve sending on browsers that cannot decode the recorded container.
   }
   if (options?.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-  const form = new FormData();
-  form.append('channel_id', channelId);
-  form.append('files', audio, `voice-message-${Date.now()}.${extensionForMimeType(audio.type)}`);
 
-  let upload: Response;
-  try {
-    upload = await fetch(path('/api/v4/files'), Client4.getOptions({method: 'post', body: form, signal: options?.signal}));
-  } catch (cause) {
-    if (isAbortError(cause, options?.signal)) throw cause;
-    throw new Error('O envio foi interrompido. Verifique sua conexão e tente enviar novamente.');
+  let fileId = options?.uploadedFileId;
+  if (!fileId) {
+    fileId = await uploadVoiceFile(channelId, audio, options?.signal);
+    options?.onUploaded?.(fileId);
   }
-  if (!upload.ok) throw new Error(await responseError(upload));
-
-  const body = await upload.json() as UploadResponse;
-  const fileId = body.file_infos?.[0]?.id;
-  if (!fileId) throw new Error('Mattermost did not return an uploaded file ID.');
 
   let createPost: Response;
   try {

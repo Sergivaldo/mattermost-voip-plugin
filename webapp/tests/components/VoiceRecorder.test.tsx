@@ -219,8 +219,11 @@ describe('VoiceAttachmentRecorder flow', () => {
     expect(screen.queryByRole('button', {name: 'Enviar áudio'})).toBeNull();
   });
 
-  it('retries sending the same recording after an interrupted upload', async () => {
-    sendVoiceMessageMock.mockRejectedValueOnce(new Error('O envio foi interrompido.'));
+  it('retries sending the same recording after an interrupted upload without re-uploading an uploaded file', async () => {
+    sendVoiceMessageMock.mockImplementationOnce(async (_channelId, _blob, options) => {
+      options?.onUploaded?.('uploaded-file-123');
+      throw new Error('O áudio foi enviado, mas a mensagem não foi criada.');
+    });
     const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
     await startFromMicrophone();
     fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
@@ -230,6 +233,7 @@ describe('VoiceAttachmentRecorder flow', () => {
 
     fireEvent.click(screen.getByRole('button', {name: 'Tentar enviar novamente'}));
     await waitFor(() => expect(sendVoiceMessageMock).toHaveBeenCalledTimes(2));
+    expect(sendVoiceMessageMock.mock.calls[1][2]?.uploadedFileId).toBe('uploaded-file-123');
     await waitFor(() => expect(container.querySelector('.MattermostVoiceMessages-composerBanner')).toBeNull());
   });
 

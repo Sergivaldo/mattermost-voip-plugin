@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.27
+- Barras da forma de onda ficaram mais finas (`max-width: 2px`) e com cantos quadrados (`border-radius: 0`).
+
 ## 0.3.26
 - Barra de progresso do player suporta arrasto com ponteiro, evita rolagem acidental pelas setas e aplica seeks feitos antes do carregamento dos metadados.
 

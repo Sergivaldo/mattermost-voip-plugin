@@ -2,8 +2,8 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
-## Novidades da versão 0.3.26
-- Barra de progresso do player suporta arrasto com ponteiro, evita rolagem acidental pelas setas e aplica seeks feitos antes do carregamento dos metadados.
+## Novidades da versão 0.3.27
+- Barras da forma de onda ficaram mais finas (`max-width: 2px`) e com cantos quadrados (`border-radius: 0`).
 
 ## Premissas iniciais
 - Mattermost Server mínimo: 11.7.0 (ajustar à versão real)

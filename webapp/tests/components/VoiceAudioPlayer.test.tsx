@@ -192,6 +192,29 @@ describe('VoiceAudioPlayer', () => {
     expect(container.querySelectorAll('.MattermostVoiceMessages-messageWaveform i')[0]).toBe(firstBar);
   });
 
+  it('keeps active playback state when stored props receive new references for the same src', () => {
+    const firstWaveform = Array.from({length: 48}, () => 128);
+    const {rerender} = render(
+      <VoiceAudioPlayer src="/api/v4/files/file-rerender" ariaLabel="Áudio ativo" storedDuration={10} storedWaveform={firstWaveform} />,
+    );
+    const audio = screen.getByLabelText('Áudio ativo') as HTMLAudioElement;
+    Object.defineProperty(audio, 'currentTime', {configurable: true, writable: true, value: 3});
+
+    fireEvent.play(audio);
+    fireEvent.timeUpdate(audio);
+    expect(screen.getByRole('button', {name: 'Pausar áudio'})).toBeTruthy();
+    expect(screen.getByText('00:03')).toBeTruthy();
+
+    const updatedWaveform = Array.from({length: 48}, () => 128);
+    rerender(
+      <VoiceAudioPlayer src="/api/v4/files/file-rerender" ariaLabel="Áudio ativo" storedDuration={10} storedWaveform={updatedWaveform} />,
+    );
+
+    expect(screen.getByRole('button', {name: 'Pausar áudio'})).toBeTruthy();
+    expect(screen.getByText('00:03')).toBeTruthy();
+    expect(screen.getByRole('slider', {name: 'Progresso do áudio'}).getAttribute('aria-valuenow')).toBe('3');
+  });
+
   it('advances the listened progress and changes playback speed', async () => {
     useMockAudioContext();
     const {container} = render(<VoiceAudioPlayer src="blob:voice-preview" audioBlob={new Blob(['sample'])} ariaLabel="Prévia" />);

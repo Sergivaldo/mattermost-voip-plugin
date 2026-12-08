@@ -29,7 +29,19 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
     setError(false);
     setWaveformHeights(storedWaveform?.length === barCount ? waveformToHeights(storedWaveform) : []);
     updateProgressBars(progressBar.current, 0, storedDuration || 0);
-  }, [src, audioBlob, storedDuration, storedWaveform]);
+  }, [src, audioBlob]);
+
+  useEffect(() => {
+    if (storedDuration && Number.isFinite(storedDuration) && storedDuration > 0) {
+      setDuration(storedDuration);
+    }
+  }, [storedDuration]);
+
+  useEffect(() => {
+    if (storedWaveform?.length === barCount) {
+      setWaveformHeights(waveformToHeights(storedWaveform));
+    }
+  }, [storedWaveform]);
 
   useEffect(() => {
     const instance = new VoiceAudioPlayerController(audioBlob, () => audio.current, (status) => {

@@ -303,4 +303,38 @@ describe('VoiceAttachmentRecorder flow', () => {
     expect(decodeAudioData).not.toHaveBeenCalled();
     expect(metadata.waveform).toHaveLength(48);
   });
+
+  it('shows the max recording limit, warns near the end, and updates live waveform bars from microphone levels', async () => {
+    vi.useFakeTimers();
+    let sampleCall = 0;
+    vi.stubGlobal('AudioContext', class {
+      createMediaStreamSource = vi.fn(() => ({connect: vi.fn()}));
+      createAnalyser = vi.fn(() => ({
+        fftSize: 256,
+        getFloatTimeDomainData: (target: Float32Array) => {
+          sampleCall += 1;
+          target.fill(sampleCall === 1 ? 0.0 : 1.0);
+        },
+      }));
+      close = vi.fn(async () => undefined);
+    });
+
+    const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    act(() => { openVoiceRecorder('channel-1'); });
+    await act(async () => { await Promise.resolve(); });
+
+    const limit = container.querySelector('.MattermostVoiceMessages-timerLimit') as HTMLElement;
+    expect(limit.textContent).toBe('/ 05:00');
+    expect(limit.classList.contains('is-near-limit')).toBe(false);
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+    const waveform = container.querySelector('.MattermostVoiceMessages-waveform') as HTMLElement;
+    expect(waveform.classList.contains('has-live-levels')).toBe(true);
+    const bars = waveform.querySelectorAll('i');
+    expect((bars[35] as HTMLElement).style.getPropertyValue('--bar-height')).toBe('28px');
+
+    vi.setSystemTime(Date.now() + (maxRecordingSeconds - 20) * 1000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(container.querySelector('.MattermostVoiceMessages-timerLimit')?.classList.contains('is-near-limit')).toBe(true);
+  });
 });

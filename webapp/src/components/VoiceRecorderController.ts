@@ -19,10 +19,12 @@ export default class VoiceRecorderController {
     private readonly channelId: string,
     private readonly onChange: (state: RecorderState) => void,
     private readonly onSent: () => void,
+    private readonly onLevel?: (peak: number) => void,
   ) {
     this.writer = new VoiceRecorderWriter({
       onRecording: () => this.update({status: 'recording'}),
       onComplete: (blob, error) => this.update({status: 'preview', blob, error: error || null}),
+      onLevel: (peak) => { if (!this.disposed) this.onLevel?.(peak); },
     });
   }
 

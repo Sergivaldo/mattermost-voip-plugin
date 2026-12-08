@@ -32,7 +32,10 @@
 .MattermostVoiceMessages-deleteButton .icon { font-size: 20px; line-height: 1; }
 .MattermostVoiceMessages-sendButton .icon { font-size: 18px; line-height: 1; }
 .MattermostVoiceMessages-recordingDot { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 50%; background: #e65362; }
-.MattermostVoiceMessages-timer { min-width: 46px; font-variant-numeric: tabular-nums; }
+.MattermostVoiceMessages-timerGroup { display: inline-flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
+.MattermostVoiceMessages-timer { min-width: 40px; font-variant-numeric: tabular-nums; }
+.MattermostVoiceMessages-timerLimit { font-size: 11px; opacity: .7; }
+.MattermostVoiceMessages-timerLimit.is-near-limit { color: var(--error-text, #c62828); opacity: 1; font-weight: 600; }
 .MattermostVoiceMessages-waveform {
   display: flex; flex: 0 1 420px; width: 420px; min-width: 20px; max-width: 420px; height: 28px; align-items: center;
   justify-content: center; gap: 3px; overflow: hidden;
@@ -42,6 +45,9 @@
   background: var(--center-channel-color, #aaa); opacity: .65;
 }
 .MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform i { animation: MattermostVoiceMessages-wave 650ms ease-in-out infinite alternate; }
+.MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform.has-live-levels i {
+  animation: none; transition: height 90ms ease-out;
+}
 .MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform i:nth-child(3n) { animation-delay: -350ms; }
 .MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform i:nth-child(4n) { animation-delay: -150ms; }
 @keyframes MattermostVoiceMessages-wave { from { transform: scaleY(.55); } to { transform: scaleY(1); } }

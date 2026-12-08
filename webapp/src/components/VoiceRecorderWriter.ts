@@ -3,6 +3,7 @@ import {seedAudioMetadata} from '../utils/AudioMetadata';
 export interface VoiceRecorderWriterCallbacks {
   onRecording: () => void;
   onComplete: (blob: Blob | null, error?: string) => void;
+  onLevel?: (peak: number) => void;
 }
 
 const mimeTypes = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
@@ -123,6 +124,7 @@ export default class VoiceRecorderWriter {
           peak = Math.max(peak, Math.abs(buffer[i]));
         }
         this.recordedPeaks.push(peak);
+        this.callbacks.onLevel?.(peak);
       };
       sample();
       this.meterContext = context;

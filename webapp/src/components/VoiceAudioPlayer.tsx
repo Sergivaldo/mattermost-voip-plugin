@@ -13,17 +13,17 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   const audio = useRef<HTMLAudioElement>(null);
   const [currentTime, setCurrentTime] = useState(0);
   const controller = useRef<VoiceAudioPlayerController | null>(null);
-  const [waveformHeights, setWaveformHeights] = useState<number[]>(storedWaveform?.length === barCount ? storedWaveform : []);
+  const [waveformHeights, setWaveformHeights] = useState<number[]>(storedWaveform?.length === barCount ? waveformToHeights(storedWaveform) : []);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
-  const [duration, setDuration] = useState(storedDuration || 0);
+  const [duration, setDuration] = useState(storedDuration && Number.isFinite(storedDuration) && storedDuration > 0 ? storedDuration : 0);
   const [speedIndex, setSpeedIndex] = useState(0);
   const speed = [1, 1.5, 2][speedIndex];
 
   useEffect(() => {
     setCurrentTime(0);
-    setDuration(storedDuration && storedDuration > 0 ? storedDuration : 0);
+    setDuration(storedDuration && Number.isFinite(storedDuration) && storedDuration > 0 ? storedDuration : 0);
     setPlaying(false);
     setLoading(false);
     setError(false);
@@ -68,6 +68,10 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
     setSpeedIndex(controller.current?.changeSpeed(audio.current, speedIndex) ?? speedIndex);
   }
 
+  function updateDuration(value: number): void {
+    if (Number.isFinite(value) && value > 0) setDuration(value);
+  }
+
   function updateCurrentTime(value: number): void {
     setCurrentTime(value);
   }
@@ -75,8 +79,8 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   return (
     <div className="MattermostVoiceMessages-messagePlayer">
       <audio ref={audio} src={src} preload="none" aria-label={ariaLabel}
-        onLoadedMetadata={(event) => setDuration(event.currentTarget.duration)}
-        onDurationChange={(event) => setDuration(event.currentTarget.duration)}
+        onLoadedMetadata={(event) => updateDuration(event.currentTarget.duration)}
+        onDurationChange={(event) => updateDuration(event.currentTarget.duration)}
         onTimeUpdate={(event) => updateCurrentTime(event.currentTarget.currentTime)}
         onPlay={(event) => { controller.current?.onPlay(event.currentTarget); setPlaying(true); }}
         onPause={(event) => { controller.current?.onPause(event.currentTarget); setPlaying(false); }}

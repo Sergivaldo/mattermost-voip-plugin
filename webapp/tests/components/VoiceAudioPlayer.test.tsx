@@ -101,6 +101,69 @@ describe('VoiceAudioPlayer', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
+  it('preserves stored waveform bars when playback fails', async () => {
+    const storedWaveform = Array.from({length: 48}, (_, index) => (index % 2 === 0 ? 64 : 192));
+    const {container} = render(
+      <VoiceAudioPlayer src="/api/v4/files/file-stored-error" ariaLabel="Áudio com waveform" storedWaveform={storedWaveform} />,
+    );
+    const audio = screen.getByLabelText('Áudio com waveform') as HTMLAudioElement;
+    Object.defineProperty(audio, 'play', {configurable: true, value: vi.fn(async () => { throw new Error('Playback failed'); })});
+
+    fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
+
+    expect((await screen.findByRole('alert')).textContent).toContain('Não foi possível reproduzir o áudio');
+    expect(container.querySelectorAll('.MattermostVoiceMessages-messageWaveform i')).toHaveLength(48);
+    expect(container.querySelector('.MattermostVoiceMessages-staticProgress')).toBeNull();
+  });
+
+  it('does not show an error when playback startup is aborted', async () => {
+    render(<VoiceAudioPlayer src="/api/v4/files/file-aborted" ariaLabel="Áudio interrompido" />);
+    const audio = screen.getByLabelText('Áudio interrompido') as HTMLAudioElement;
+    Object.defineProperty(audio, 'play', {
+      configurable: true,
+      value: vi.fn(async () => { throw new DOMException('Playback aborted', 'AbortError'); }),
+    });
+
+    fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
+
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('ignores duplicate play clicks while native playback is still starting', async () => {
+    render(<VoiceAudioPlayer src="/api/v4/files/file-pending" ariaLabel="Áudio iniciando" />);
+    const audio = screen.getByLabelText('Áudio iniciando') as HTMLAudioElement;
+    let resolvePlay!: () => void;
+    const play = vi.fn(() => new Promise<void>((resolve) => { resolvePlay = resolve; }));
+    Object.defineProperty(audio, 'play', {configurable: true, value: play});
+
+    const playButton = screen.getByRole('button', {name: 'Reproduzir áudio'});
+    fireEvent.click(playButton);
+    fireEvent.click(playButton);
+    expect(play).toHaveBeenCalledOnce();
+
+    await act(async () => { resolvePlay(); });
+    await waitFor(() => expect(screen.queryByRole('status')).toBeNull());
+  });
+
+  it('ignores non-finite streaming durations and keeps stored duration', () => {
+    render(<VoiceAudioPlayer src="/api/v4/files/file-stream" ariaLabel="Áudio streaming" storedDuration={14} />);
+    const audio = screen.getByLabelText('Áudio streaming') as HTMLAudioElement;
+
+    Object.defineProperty(audio, 'duration', {configurable: true, value: Number.POSITIVE_INFINITY});
+    fireEvent.loadedMetadata(audio);
+    fireEvent.durationChange(audio);
+
+    expect(screen.getByText('00:14')).toBeTruthy();
+    expect(screen.getByRole('slider', {name: 'Progresso do áudio'}).getAttribute('aria-valuemax')).toBe('14');
+
+    Object.defineProperty(audio, 'duration', {configurable: true, value: Number.NaN});
+    fireEvent.durationChange(audio);
+
+    expect(screen.getByText('00:14')).toBeTruthy();
+    expect(screen.getByRole('slider', {name: 'Progresso do áudio'}).getAttribute('aria-valuemax')).toBe('14');
+  });
+
   it('advances the listened progress and changes playback speed', async () => {
     useMockAudioContext();
     const {container} = render(<VoiceAudioPlayer src="blob:voice-preview" audioBlob={new Blob(['sample'])} ariaLabel="Prévia" />);

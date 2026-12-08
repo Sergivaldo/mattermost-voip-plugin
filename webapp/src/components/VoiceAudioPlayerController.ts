@@ -5,8 +5,13 @@ export interface PlayerStatus {
   error: boolean;
 }
 
+function isAbortError(cause: unknown): boolean {
+  return typeof cause === 'object' && cause !== null && 'name' in cause && (cause as {name?: unknown}).name === 'AbortError';
+}
+
 export default class VoiceAudioPlayerController {
   private waveformRequested = false;
+  private pendingPlay = false;
   private disposed = false;
 
   constructor(
@@ -22,37 +27,30 @@ export default class VoiceAudioPlayerController {
 
   async play(waveformHeights: number[], readWaveform: (blob: Blob) => Promise<number[]>): Promise<void> {
     const audio = this.audio();
-    if (!audio) return;
-    if (this.waveformRequested) {
-      this.status({loading: true, error: false});
-      try {
-        await audio.play();
-        this.status({loading: false, error: false});
-      } catch {
-        this.status({loading: false, error: true});
-      }
-      return;
-    }
+    if (!audio || this.pendingPlay) return;
 
-    this.waveformRequested = true;
+    this.pendingPlay = true;
+    const shouldReadWaveform = Boolean(this.audioBlob && !this.waveformRequested && !waveformHeights.length);
+    if (shouldReadWaveform) this.waveformRequested = true;
     this.status({loading: true, error: false});
+
     try {
-      if (!this.audioBlob) {
-        // Let the browser stream received audio directly from its authenticated URL.
-        await audio.play();
-        this.status({loading: false, error: false});
-        return;
-      }
-      const waveform = waveformHeights.length ? Promise.resolve(waveformHeights) : readWaveform(this.audioBlob).catch(() => []);
+      const waveform = shouldReadWaveform && this.audioBlob
+        ? readWaveform(this.audioBlob).catch(() => [])
+        : null;
       await audio.play();
       this.status({loading: false, error: false});
-      this.onWaveform(await waveform);
-    } catch {
-      if (!this.disposed) {
-        this.waveformRequested = false;
-        this.status({loading: false, error: true});
-        this.onWaveform([]);
+      if (waveform) {
+        const heights = await waveform;
+        if (!this.disposed) this.onWaveform(heights);
       }
+    } catch (cause) {
+      if (shouldReadWaveform) this.waveformRequested = false;
+      if (!this.disposed) {
+        this.status({loading: false, error: !isAbortError(cause)});
+      }
+    } finally {
+      this.pendingPlay = false;
     }
   }
 

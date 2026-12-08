@@ -41,7 +41,7 @@
   justify-content: center; gap: 3px; overflow: hidden;
 }
 .MattermostVoiceMessages-waveform i {
-  display: block; flex: 1 1 2px; max-width: 4px; height: var(--bar-height); border-radius: 3px;
+  display: block; flex: 1 1 1px; max-width: 2px; height: var(--bar-height); border-radius: 0;
   background: var(--center-channel-color, #aaa); opacity: .65;
 }
 .MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform i { animation: MattermostVoiceMessages-wave 650ms ease-in-out infinite alternate; }
@@ -109,7 +109,7 @@
   background: linear-gradient(to right, var(--button-bg, #166de0) 0 var(--bar-progress), var(--center-channel-color, #aaa) var(--bar-progress) 100%);
 }
 .MattermostVoiceMessages-messageWaveform .MattermostVoiceMessages-staticProgress {
-  flex: 1 1 100%; max-width: none; height: 4px; border-radius: 4px; opacity: .85; animation: none;
+  flex: 1 1 100%; max-width: none; height: 3px; border-radius: 0; opacity: .85; animation: none;
 }
 .MattermostVoiceMessages-audioTime { flex: 0 0 auto; font-size: 11px; font-variant-numeric: tabular-nums; }
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-downloadButton {

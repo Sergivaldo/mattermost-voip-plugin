@@ -269,6 +269,7 @@ describe('VoiceAttachmentRecorder flow', () => {
     expect(styles).toMatch(/\.MattermostVoiceMessages-recorderControls\s*\{[^}]*margin-left:\s*auto/s);
     expect(styles).toMatch(/\.MattermostVoiceMessages-recorder\.is-recording,[\s\S]*?height:\s*44px/);
     expect(styles).toMatch(/\.MattermostVoiceMessages-recorder\.is-preview\s*\{[^}]*height:\s*44px/s);
+    expect(styles).toMatch(/\.MattermostVoiceMessages-waveform\s+i\s*\{[^}]*max-width:\s*2px;[^}]*border-radius:\s*0/s);
     expect(styles).not.toContain('!important');
   });
 

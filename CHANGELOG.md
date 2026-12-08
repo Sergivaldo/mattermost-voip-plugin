@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.23
+- Reenvio após falha parcial reutiliza o arquivo já enviado para evitar arquivos órfãos duplicados no servidor.
+
 ## 0.3.22
 - Cancelar o envio aborta imediatamente as requisições de upload e criação do post em andamento.
 

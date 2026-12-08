@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.26
+- Barra de progresso do player suporta arrasto com ponteiro, evita rolagem acidental pelas setas e aplica seeks feitos antes do carregamento dos metadados.
+
 ## 0.3.25
 - Gravador exibe o retorno visual real do microfone nas barras de áudio e mostra o limite de 5 minutos com destaque nos segundos finais.
 

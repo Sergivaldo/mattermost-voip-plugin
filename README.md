@@ -2,8 +2,8 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
-## Novidades da versão 0.3.25
-- Gravador exibe o retorno visual real do microfone nas barras de áudio e mostra o limite de 5 minutos com destaque nos segundos finais.
+## Novidades da versão 0.3.26
+- Barra de progresso do player suporta arrasto com ponteiro, evita rolagem acidental pelas setas e aplica seeks feitos antes do carregamento dos metadados.
 
 ## Premissas iniciais
 - Mattermost Server mínimo: 11.7.0 (ajustar à versão real)

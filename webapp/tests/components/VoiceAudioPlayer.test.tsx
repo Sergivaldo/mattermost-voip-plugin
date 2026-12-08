@@ -300,6 +300,31 @@ describe('VoiceAudioPlayer', () => {
     expect(storedTime).toBe(10);
   });
 
+  it('stops click and pointer propagation so interacting with the player does not open Mattermost threads', () => {
+    const onPostClick = vi.fn();
+    const onPostMouseDown = vi.fn();
+    const onPostPointerDown = vi.fn();
+    render(
+      <div onClick={onPostClick} onMouseDown={onPostMouseDown} onPointerDown={onPostPointerDown}>
+        <VoiceAudioPlayer src="/api/v4/files/file-thread-guard" ariaLabel="Áudio sem thread" storedDuration={10} />
+      </div>,
+    );
+    const audio = screen.getByLabelText('Áudio sem thread') as HTMLAudioElement;
+    Object.defineProperty(audio, 'currentTime', {configurable: true, writable: true, value: 0});
+    const waveform = screen.getByRole('slider', {name: 'Progresso do áudio'});
+    waveform.getBoundingClientRect = () => ({left: 0, right: 200, top: 0, bottom: 32, width: 200, height: 32, x: 0, y: 0, toJSON: () => ({})});
+
+    fireEvent.mouseDown(waveform);
+    fireEvent.pointerDown(waveform, {button: 0, clientX: 100, pointerId: 1});
+    fireEvent.click(waveform, {clientX: 100});
+    fireEvent.click(screen.getByText('00:05'));
+
+    expect(audio.currentTime).toBe(5);
+    expect(onPostClick).not.toHaveBeenCalled();
+    expect(onPostMouseDown).not.toHaveBeenCalled();
+    expect(onPostPointerDown).not.toHaveBeenCalled();
+  });
+
   it('uses Mattermost play and pause icons without animating the waveform', async () => {
     useMockAudioContext();
     const {container} = render(<VoiceAudioPlayer src="blob:voice-preview" audioBlob={new Blob(['sample'])} ariaLabel="Prévia" />);

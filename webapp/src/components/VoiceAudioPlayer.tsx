@@ -120,7 +120,12 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   }
 
   return (
-    <div className="MattermostVoiceMessages-messagePlayer">
+    <div
+      className="MattermostVoiceMessages-messagePlayer"
+      onClick={(event) => event.stopPropagation()}
+      onMouseDown={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+    >
       <audio ref={audio} src={src} preload="none" aria-label={ariaLabel}
         onLoadedMetadata={(event) => {
           updateDuration(event.currentTarget.duration);

@@ -46,8 +46,13 @@ const VoicePlayerProgressBar = React.forwardRef<HTMLDivElement, Props>(function 
   };
   return <div ref={ref} className="MattermostVoiceMessages-waveform MattermostVoiceMessages-messageWaveform" role="slider" tabIndex={0}
     aria-label="Progresso do áudio" aria-valuemin={0} aria-valuemax={Math.floor(duration)} aria-valuenow={ariaValueNow}
-    onClick={(event) => seekAt(event.currentTarget, event.clientX)}
+    onClick={(event) => {
+      event.stopPropagation();
+      seekAt(event.currentTarget, event.clientX);
+    }}
+    onMouseDown={(event) => event.stopPropagation()}
     onPointerDown={(event) => {
+      event.stopPropagation();
       if (!duration || event.button > 0) return;
       dragging.current = true;
       event.currentTarget.setPointerCapture?.(event.pointerId);
@@ -55,9 +60,11 @@ const VoicePlayerProgressBar = React.forwardRef<HTMLDivElement, Props>(function 
     }}
     onPointerMove={(event) => {
       if (!dragging.current) return;
+      event.stopPropagation();
       seekAt(event.currentTarget, event.clientX);
     }}
     onPointerUp={(event) => {
+      event.stopPropagation();
       dragging.current = false;
       event.currentTarget.releasePointerCapture?.(event.pointerId);
     }}
@@ -66,9 +73,11 @@ const VoicePlayerProgressBar = React.forwardRef<HTMLDivElement, Props>(function 
       if (!duration) return;
       if (event.key === 'ArrowRight') {
         event.preventDefault();
+        event.stopPropagation();
         onSeekBy(5);
       } else if (event.key === 'ArrowLeft') {
         event.preventDefault();
+        event.stopPropagation();
         onSeekBy(-5);
       }
     }}>

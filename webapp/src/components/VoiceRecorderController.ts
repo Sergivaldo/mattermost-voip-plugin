@@ -1,4 +1,4 @@
-import VoiceRecorderSender from './VoiceRecorderSender';
+import {sendVoiceMessage} from '../api/voiceApi';
 import VoiceRecorderWriter from './VoiceRecorderWriter';
 
 export type RecorderStatus = 'starting' | 'recording' | 'preview' | 'sending';
@@ -11,15 +11,13 @@ export interface RecorderState {
 export default class VoiceRecorderController {
   private state: RecorderState = {status: 'starting', blob: null, error: null};
   private readonly writer: VoiceRecorderWriter;
-  private readonly sender: VoiceRecorderSender;
   private disposed = false;
 
   constructor(
-    channelId: string,
+    private readonly channelId: string,
     private readonly onChange: (state: RecorderState) => void,
     private readonly onSent: () => void,
   ) {
-    this.sender = new VoiceRecorderSender(channelId);
     this.writer = new VoiceRecorderWriter({
       onRecording: () => this.update({status: 'recording'}),
       onComplete: (blob, error) => this.update({status: 'preview', blob, error: error || null}),
@@ -46,7 +44,7 @@ export default class VoiceRecorderController {
     if (!blob) return;
     this.update({status: 'sending', error: null});
     try {
-      await this.sender.send(blob);
+      await sendVoiceMessage(this.channelId, blob);
       if (this.disposed) return;
       this.update({blob: null});
       this.onSent();

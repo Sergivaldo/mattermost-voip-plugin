@@ -1,6 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {PlayAudioButton} from './IconButtons';
-import {DownloadIcon} from './icons';
+import {DownloadIcon, PlayAudioButton} from './IconButtons';
 import {formatTime} from '../utils/DateTimeUtils';
 import {readAudioMetadata, waveformToHeights} from '../utils/AudioMetadata';
 import VoiceAudioPlayerController from './VoiceAudioPlayerController';

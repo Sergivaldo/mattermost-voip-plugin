@@ -1,7 +1,6 @@
 import React, {useEffect, useRef, useState} from 'react';
 import VoiceAudioPlayer from './VoiceAudioPlayer';
 import ProgressIndicator from './ProgressIndicator';
-import RecorderControls from './RecorderControls';
 import VoiceRecorderController, {RecorderState} from './VoiceRecorderController';
 import {DeleteRecordingButton, CancelRecordingButton, CancelSendingButton, StopRecordingButton, SendAudioButton} from './IconButtons';
 import {formatTime} from '../utils/DateTimeUtils';
@@ -55,40 +54,40 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
   const {status, blob, error} = state;
 
   function onRecording(): JSX.Element {
-    return <RecorderControls>
+    return <div className="MattermostVoiceMessages-recorderControls">
       <DeleteRecordingButton onClick={onCancel} />
       <span className="MattermostVoiceMessages-recordingDot" aria-hidden="true" />
       <RecordingTimer />
       <RecordingWaveform />
       <StopRecordingButton onClick={() => controller.current?.stop()} />
-    </RecorderControls>;
+    </div>;
   }
 
   function onStarting(): JSX.Element {
-    return <RecorderControls>
+    return <div className="MattermostVoiceMessages-recorderControls">
       <CancelRecordingButton onClick={onCancel} />
       <ProgressIndicator label="Aguardando o microfone" />
-    </RecorderControls>;
+    </div>;
   }
 
   function onPreview(): JSX.Element {
     if (error) {
-      return <RecorderControls>
+      return <div className="MattermostVoiceMessages-recorderControls">
         {previewURL && blob && <VoiceAudioPlayer src={previewURL} audioBlob={blob} ariaLabel="Prévia da mensagem de voz" />}
-      </RecorderControls>;
+      </div>;
     }
-    return <RecorderControls>
+    return <div className="MattermostVoiceMessages-recorderControls">
       <DeleteRecordingButton onClick={onCancel} />
       {previewURL && blob && <VoiceAudioPlayer src={previewURL} audioBlob={blob} ariaLabel="Prévia da mensagem de voz" />}
       <SendAudioButton onClick={() => void controller.current?.send()} disabled={!blob} />
-    </RecorderControls>;
+    </div>;
   }
 
   function onSending(): JSX.Element {
-    return <RecorderControls>
+    return <div className="MattermostVoiceMessages-recorderControls">
       <CancelSendingButton onClick={onCancel} />
       <ProgressIndicator label="Enviando áudio" />
-    </RecorderControls>;
+    </div>;
   }
 
   const statusView: Record<RecorderState['status'], () => JSX.Element> = {

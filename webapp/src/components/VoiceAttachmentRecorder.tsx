@@ -1,7 +1,7 @@
 import React, {useEffect, useState} from 'react';
 import type {Channel} from '@mattermost/types/channels';
 import VoiceRecorder from './VoiceRecorder';
-import {MicrophoneIcon as BaseMicrophoneIcon} from './icons';
+import {MicrophoneIcon as BaseMicrophoneIcon} from './IconButtons';
 
 const OPEN_RECORDER_EVENT = 'mattermost-voice-messages:open-recorder';
 

@@ -164,6 +164,34 @@ describe('VoiceAudioPlayer', () => {
     expect(screen.getByRole('slider', {name: 'Progresso do áudio'}).getAttribute('aria-valuemax')).toBe('14');
   });
 
+  it('updates progress CSS variables on timeupdate without re-rendering when the second has not changed', () => {
+    const storedWaveform = Array.from({length: 48}, () => 128);
+    const {container} = render(
+      <VoiceAudioPlayer src="/api/v4/files/file-progress" ariaLabel="Áudio progresso" storedDuration={10} storedWaveform={storedWaveform} />,
+    );
+    const audio = screen.getByLabelText('Áudio progresso') as HTMLAudioElement;
+    let currentTime = 1.2;
+    Object.defineProperty(audio, 'currentTime', {configurable: true, get: () => currentTime, set: (v: number) => { currentTime = v; }});
+
+    fireEvent.timeUpdate(audio);
+    const bars = container.querySelectorAll('.MattermostVoiceMessages-messageWaveform i');
+    expect(bars).toHaveLength(48);
+    expect((bars[0] as HTMLElement).style.getPropertyValue('--bar-progress')).toBe('100%');
+    expect((bars[5] as HTMLElement).style.getPropertyValue('--bar-progress')).not.toBe('100%');
+    expect(screen.getByText('00:01')).toBeTruthy();
+
+    const timeNode = screen.getByText('00:01');
+    const firstBar = bars[0];
+    currentTime = 1.8;
+    fireEvent.timeUpdate(audio);
+
+    expect((firstBar as HTMLElement).style.getPropertyValue('--bar-progress')).toBe('100%');
+    expect((bars[7] as HTMLElement).style.getPropertyValue('--bar-progress')).toBe('100%');
+    expect((bars[8] as HTMLElement).style.getPropertyValue('--bar-progress')).not.toBe('0%');
+    expect(container.querySelector('.MattermostVoiceMessages-audioTime')).toBe(timeNode);
+    expect(container.querySelectorAll('.MattermostVoiceMessages-messageWaveform i')[0]).toBe(firstBar);
+  });
+
   it('advances the listened progress and changes playback speed', async () => {
     useMockAudioContext();
     const {container} = render(<VoiceAudioPlayer src="blob:voice-preview" audioBlob={new Blob(['sample'])} ariaLabel="Prévia" />);

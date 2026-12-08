@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.17
+- Player preserva a forma de onda e a duração salva quando o áudio em streaming falha ou informa duração indefinida, além de ignorar interrupções de reprodução e cliques duplicados durante o carregamento.
+
 ## 0.3.16
 - Player inicia a reprodução de mensagens recebidas pela URL original, sem aguardar o download completo do arquivo.
 

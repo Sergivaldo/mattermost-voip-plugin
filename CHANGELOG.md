@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.19
+- Gravações coletam os picos da forma de onda em tempo real para evitar decodificar o áudio completo na prévia e no envio.
+
 ## 0.3.18
 - Player atualiza o progresso da forma de onda diretamente via CSS sem re-renderizar todo o componente a cada evento de tempo.
 

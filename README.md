@@ -2,8 +2,8 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
-## Novidades da versão 0.3.19
-- Gravações coletam os picos da forma de onda em tempo real para evitar decodificar o áudio completo na prévia e no envio.
+## Novidades da versão 0.3.20
+- Simplifica componentes do gravador e do player removendo wrappers intermediários redundantes e código legado.
 
 ## Premissas iniciais
 - Mattermost Server mínimo: 11.7.0 (ajustar à versão real)

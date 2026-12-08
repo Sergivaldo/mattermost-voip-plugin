@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.20
+- Simplifica componentes do gravador e do player removendo wrappers intermediários redundantes e código legado.
+
 ## 0.3.19
 - Gravações coletam os picos da forma de onda em tempo real para evitar decodificar o áudio completo na prévia e no envio.
 

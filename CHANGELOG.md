@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.18
+- Player atualiza o progresso da forma de onda diretamente via CSS sem re-renderizar todo o componente a cada evento de tempo.
+
 ## 0.3.17
 - Player preserva a forma de onda e a duração salva quando o áudio em streaming falha ou informa duração indefinida, além de ignorar interrupções de reprodução e cliques duplicados durante o carregamento.
 

@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.22
+- Cancelar o envio aborta imediatamente as requisições de upload e criação do post em andamento.
+
 ## 0.3.21
 - Consolida regras duplicadas, remove seletores sem uso e elimina overrides `!important` na folha de estilos do plugin.
 

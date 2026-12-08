@@ -11,6 +11,7 @@ export interface RecorderState {
 export default class VoiceRecorderController {
   private state: RecorderState = {status: 'starting', blob: null, error: null};
   private readonly writer: VoiceRecorderWriter;
+  private sendController: AbortController | null = null;
   private disposed = false;
 
   constructor(
@@ -42,20 +43,27 @@ export default class VoiceRecorderController {
   async send(): Promise<void> {
     const {blob} = this.state;
     if (!blob) return;
+    this.sendController?.abort();
+    const controller = new AbortController();
+    this.sendController = controller;
     this.update({status: 'sending', error: null});
     try {
-      await sendVoiceMessage(this.channelId, blob);
+      await sendVoiceMessage(this.channelId, blob, {signal: controller.signal});
       if (this.disposed) return;
       this.update({blob: null});
       this.onSent();
     } catch (cause) {
       if (this.disposed) return;
       this.update({status: 'preview', error: cause instanceof Error ? cause.message : 'Não foi possível enviar o áudio.'});
+    } finally {
+      if (this.sendController === controller) this.sendController = null;
     }
   }
 
   dispose(): void {
     this.disposed = true;
+    this.sendController?.abort();
+    this.sendController = null;
     this.writer.dispose();
   }
 }

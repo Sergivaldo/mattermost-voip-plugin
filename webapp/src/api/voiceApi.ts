@@ -41,21 +41,32 @@ async function responseError(response: Response): Promise<string> {
   }
 }
 
-export async function sendVoiceMessage(channelId: string, audio: Blob): Promise<void> {
+export interface SendVoiceMessageOptions {
+  signal?: AbortSignal;
+}
+
+function isAbortError(cause: unknown, signal?: AbortSignal): boolean {
+  if (signal?.aborted) return true;
+  return typeof cause === 'object' && cause !== null && 'name' in cause && (cause as {name?: unknown}).name === 'AbortError';
+}
+
+export async function sendVoiceMessage(channelId: string, audio: Blob, options?: SendVoiceMessageOptions): Promise<void> {
   let metadata: {duration: number; waveform: number[]} | undefined;
   try {
     metadata = await readAudioMetadata(audio);
   } catch {
     // Preserve sending on browsers that cannot decode the recorded container.
   }
+  if (options?.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
   const form = new FormData();
   form.append('channel_id', channelId);
   form.append('files', audio, `voice-message-${Date.now()}.${extensionForMimeType(audio.type)}`);
 
   let upload: Response;
   try {
-    upload = await fetch(path('/api/v4/files'), Client4.getOptions({method: 'post', body: form}));
-  } catch {
+    upload = await fetch(path('/api/v4/files'), Client4.getOptions({method: 'post', body: form, signal: options?.signal}));
+  } catch (cause) {
+    if (isAbortError(cause, options?.signal)) throw cause;
     throw new Error('O envio foi interrompido. Verifique sua conexão e tente enviar novamente.');
   }
   if (!upload.ok) throw new Error(await responseError(upload));
@@ -68,9 +79,11 @@ export async function sendVoiceMessage(channelId: string, audio: Blob): Promise<
   try {
     createPost = await fetch(path(`/plugins/${PLUGIN_ID}/voice-posts`), Client4.getOptions({
       method: 'post', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({channel_id: channelId, file_ids: [fileId], ...metadata})
+      body: JSON.stringify({channel_id: channelId, file_ids: [fileId], ...metadata}),
+      signal: options?.signal,
     }));
-  } catch {
+  } catch (cause) {
+    if (isAbortError(cause, options?.signal)) throw cause;
     throw new Error('O áudio foi enviado, mas a mensagem não foi criada. Verifique sua conexão e tente enviar novamente.');
   }
   if (!createPost.ok) throw new Error(await responseError(createPost));

@@ -135,7 +135,11 @@ describe('VoiceAttachmentRecorder flow', () => {
     expect(container.querySelector('.MattermostVoiceMessages-composerBanner')?.classList.contains('is-recorder-open')).toBe(true);
 
     fireEvent.click(screen.getByRole('button', {name: 'Enviar áudio'}));
-    await waitFor(() => expect(sendVoiceMessageMock).toHaveBeenCalledWith('channel-1', expect.any(Blob)));
+    await waitFor(() => expect(sendVoiceMessageMock).toHaveBeenCalledWith(
+      'channel-1',
+      expect.any(Blob),
+      expect.objectContaining({signal: expect.any(AbortSignal)}),
+    ));
     await waitFor(() => expect(container.querySelector('.MattermostVoiceMessages-composerBanner')).toBeNull());
   });
 
@@ -154,6 +158,26 @@ describe('VoiceAttachmentRecorder flow', () => {
 
     finishSend?.();
     await waitFor(() => expect(container.querySelector('.MattermostVoiceMessages-composerBanner')).toBeNull());
+  });
+
+  it('aborts an in-flight upload when sending is canceled', async () => {
+    let capturedSignal: AbortSignal | undefined;
+    sendVoiceMessageMock.mockImplementation((_channelId, _blob, options) => {
+      capturedSignal = options?.signal;
+      return new Promise<void>(() => undefined);
+    });
+    const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+    fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
+    await screen.findByLabelText('Prévia da mensagem de voz');
+    fireEvent.click(screen.getByRole('button', {name: 'Enviar áudio'}));
+
+    await screen.findByRole('status', {name: 'Enviando áudio'});
+    expect(capturedSignal?.aborted).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', {name: 'Cancelar envio'}));
+    await waitFor(() => expect(container.querySelector('.MattermostVoiceMessages-composerBanner')).toBeNull());
+    expect(capturedSignal?.aborted).toBe(true);
   });
 
   it('discards a recording and stops its microphone tracks', async () => {

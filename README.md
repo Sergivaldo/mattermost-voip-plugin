@@ -2,8 +2,8 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
-## Novidades da versão 0.3.27
-- Barras da forma de onda ficaram mais finas (`max-width: 2px`) e com cantos quadrados (`border-radius: 0`).
+## Novidades da versão 0.3.28
+- Interagir com a barra de progresso ou com o player não propaga cliques para o post, evitando abrir a aba de thread ao mover o áudio.
 
 ## Premissas iniciais
 - Mattermost Server mínimo: 11.7.0 (ajustar à versão real)

@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.28
+- Interagir com a barra de progresso ou com o player não propaga cliques para o post, evitando abrir a aba de thread ao mover o áudio.
+
 ## 0.3.27
 - Barras da forma de onda ficaram mais finas (`max-width: 2px`) e com cantos quadrados (`border-radius: 0`).
 

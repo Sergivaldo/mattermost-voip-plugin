@@ -1,8 +1,68 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
 	"testing"
+
+	"github.com/mattermost/mattermost/server/public/model"
+	"github.com/mattermost/mattermost/server/public/plugin"
 )
+
+type stubAPI struct {
+	plugin.API
+	hasPermissionToChannel func(userID, channelID string, permission *model.Permission) bool
+	getFileInfo            func(fileID string) (*model.FileInfo, *model.AppError)
+	kvCompareAndSet        func(key string, oldValue, newValue []byte) (bool, *model.AppError)
+	kvDelete               func(key string) *model.AppError
+	createPost             func(post *model.Post) (*model.Post, *model.AppError)
+	deletedKeys            []string
+	warnLogs               int
+}
+
+func (s *stubAPI) HasPermissionToChannel(userID, channelID string, permission *model.Permission) bool {
+	if s.hasPermissionToChannel != nil {
+		return s.hasPermissionToChannel(userID, channelID, permission)
+	}
+	return true
+}
+
+func (s *stubAPI) GetFileInfo(fileID string) (*model.FileInfo, *model.AppError) {
+	if s.getFileInfo != nil {
+		return s.getFileInfo(fileID)
+	}
+	return nil, nil
+}
+
+func (s *stubAPI) KVCompareAndSet(key string, oldValue, newValue []byte) (bool, *model.AppError) {
+	if s.kvCompareAndSet != nil {
+		return s.kvCompareAndSet(key, oldValue, newValue)
+	}
+	return true, nil
+}
+
+func (s *stubAPI) KVDelete(key string) *model.AppError {
+	s.deletedKeys = append(s.deletedKeys, key)
+	if s.kvDelete != nil {
+		return s.kvDelete(key)
+	}
+	return nil
+}
+
+func (s *stubAPI) CreatePost(post *model.Post) (*model.Post, *model.AppError) {
+	if s.createPost != nil {
+		return s.createPost(post)
+	}
+	return post, nil
+}
+
+func (s *stubAPI) LogWarn(_ string, _ ...interface{}) {
+	s.warnLogs++
+}
 
 func TestNewVoicePostStoresFileIDWithoutAttachment(t *testing.T) {
 	post := newVoicePost("user-1", "channel-1", "file-1", 12.8, []int{0, 99})
@@ -19,5 +79,316 @@ func TestNewVoicePostStoresFileIDWithoutAttachment(t *testing.T) {
 	if post.ChannelId != "channel-1" || post.UserId != "user-1" {
 		t.Fatalf("post identity = user %q, channel %q, want user-1/channel-1", post.UserId, post.ChannelId)
 	}
+}
 
+func newTestPlugin(api *stubAPI) *Plugin {
+	p := &Plugin{}
+	p.SetAPI(api)
+	return p
+}
+
+func newVoiceRequest(method, path, userID, body string, withCSRF bool) *http.Request {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	if userID != "" {
+		req.Header.Set("Mattermost-User-Id", userID)
+	}
+	if withCSRF {
+		req.Header.Set("X-Requested-With", "XMLHttpRequest")
+	}
+	return req
+}
+
+func validWaveform() []int {
+	bars := make([]int, 48)
+	for i := range bars {
+		bars[i] = (i * 5) % 256
+	}
+	return bars
+}
+
+func TestServeHTTPRoutingAndAuth(t *testing.T) {
+	p := newTestPlugin(&stubAPI{})
+
+	t.Run("returns 404 on unknown path", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/other", "user-1", "{}", true))
+		if rec.Code != http.StatusNotFound {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+		}
+	})
+
+	t.Run("returns 405 on non-POST method", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodGet, "/voice-posts", "user-1", "", true))
+		if rec.Code != http.StatusMethodNotAllowed {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusMethodNotAllowed)
+		}
+		if got := rec.Header().Get("Allow"); got != http.MethodPost {
+			t.Fatalf("Allow header = %q, want %q", got, http.MethodPost)
+		}
+	})
+
+	t.Run("returns 401 without user header", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "", "{}", true))
+		if rec.Code != http.StatusUnauthorized {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusUnauthorized)
+		}
+	})
+
+	t.Run("returns 403 without CSRF or bearer header", func(t *testing.T) {
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", "{}", false))
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+	})
+}
+
+func TestServeHTTPValidationErrors(t *testing.T) {
+	p := newTestPlugin(&stubAPI{})
+
+	invalidWaveform := make([]int, 48)
+	invalidWaveform[0] = 256
+	outOfRangeBody, err := json.Marshal(createVoicePostRequest{
+		ChannelID: "channel-1",
+		FileIDs:   []string{"file-1"},
+		Waveform:  invalidWaveform,
+	})
+	if err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+	tooBigBody := `{"channel_id":"channel-1","file_ids":["` + strings.Repeat("a", maxVoiceBodyBytes) + `"]}`
+
+	cases := []struct {
+		name string
+		body string
+	}{
+		{name: "malformed json", body: "{"},
+		{name: "unknown field", body: `{"channel_id":"channel-1","file_ids":["file-1"],"extra":true}`},
+		{name: "trailing json", body: `{"channel_id":"channel-1","file_ids":["file-1"]}{}`},
+		{name: "oversized body", body: tooBigBody},
+		{name: "missing channel", body: `{"channel_id":"","file_ids":["file-1"]}`},
+		{name: "missing file id", body: `{"channel_id":"channel-1","file_ids":[]}`},
+		{name: "multiple file ids", body: `{"channel_id":"channel-1","file_ids":["file-1","file-2"]}`},
+		{name: "empty file id", body: `{"channel_id":"channel-1","file_ids":[""]}`},
+		{name: "negative duration", body: `{"channel_id":"channel-1","file_ids":["file-1"],"duration":-1}`},
+		{name: "excessive duration", body: `{"channel_id":"channel-1","file_ids":["file-1"],"duration":90000}`},
+		{name: "wrong waveform length", body: `{"channel_id":"channel-1","file_ids":["file-1"],"waveform":[1,2,3]}`},
+		{name: "out of range waveform", body: string(outOfRangeBody)},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", tc.body, true))
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("%s: status = %d, want %d (body: %s)", tc.name, rec.Code, http.StatusBadRequest, rec.Body.String())
+			}
+		})
+	}
+}
+
+func TestServeHTTPAuthorizationAndFileChecks(t *testing.T) {
+	validBody := `{"channel_id":"channel-1","file_ids":["file-1"],"duration":5.5}`
+
+	t.Run("rejects when user lacks channel create post permission", func(t *testing.T) {
+		var checkedPerm *model.Permission
+		p := newTestPlugin(&stubAPI{
+			hasPermissionToChannel: func(userID, channelID string, permission *model.Permission) bool {
+				checkedPerm = permission
+				return false
+			},
+		})
+
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", validBody, true))
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+		if checkedPerm != model.PermissionCreatePost {
+			t.Fatalf("checked permission = %v, want PermissionCreatePost", checkedPerm)
+		}
+	})
+
+	t.Run("rejects when file info is missing", func(t *testing.T) {
+		p := newTestPlugin(&stubAPI{
+			getFileInfo: func(string) (*model.FileInfo, *model.AppError) {
+				return nil, model.NewAppError("GetFileInfo", "not_found", nil, "", http.StatusNotFound)
+			},
+		})
+
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", validBody, true))
+		if rec.Code != http.StatusBadRequest {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+		}
+	})
+
+	t.Run("rejects file owned by another user, already posted, or from another channel", func(t *testing.T) {
+		badFiles := []*model.FileInfo{
+			{Id: "file-1", CreatorId: "other-user", ChannelId: "channel-1", MimeType: "audio/ogg"},
+			{Id: "file-1", CreatorId: "user-1", PostId: "existing-post", ChannelId: "channel-1", MimeType: "audio/ogg"},
+			{Id: "file-1", CreatorId: "user-1", ChannelId: "other-channel", MimeType: "audio/ogg"},
+		}
+		for _, fi := range badFiles {
+			file := fi
+			p := newTestPlugin(&stubAPI{
+				getFileInfo: func(string) (*model.FileInfo, *model.AppError) { return file, nil },
+			})
+
+			rec := httptest.NewRecorder()
+			p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", validBody, true))
+			if rec.Code != http.StatusForbidden {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+			}
+		}
+	})
+
+	t.Run("rejects non-audio files including video/webm with non-webm extension", func(t *testing.T) {
+		nonAudioFiles := []*model.FileInfo{
+			{Id: "file-1", CreatorId: "user-1", ChannelId: "channel-1", MimeType: "image/png", Extension: "png"},
+			{Id: "file-1", CreatorId: "user-1", ChannelId: "channel-1", MimeType: "video/webm", Extension: "mp4"},
+		}
+		for _, fi := range nonAudioFiles {
+			file := fi
+			p := newTestPlugin(&stubAPI{
+				getFileInfo: func(string) (*model.FileInfo, *model.AppError) { return file, nil },
+			})
+
+			rec := httptest.NewRecorder()
+			p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", validBody, true))
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+			}
+		}
+	})
+
+	t.Run("rejects file already locked by a prior voice post", func(t *testing.T) {
+		p := newTestPlugin(&stubAPI{
+			getFileInfo: func(string) (*model.FileInfo, *model.AppError) {
+				return &model.FileInfo{Id: "file-1", CreatorId: "user-1", ChannelId: "channel-1", MimeType: "audio/ogg"}, nil
+			},
+			kvCompareAndSet: func(key string, oldValue, newValue []byte) (bool, *model.AppError) {
+				if key != "voice_file:file-1" || oldValue != nil || string(newValue) != "user-1" {
+					t.Fatalf("unexpected KVCompareAndSet args: key=%q old=%v new=%q", key, oldValue, string(newValue))
+				}
+				return false, nil
+			},
+		})
+
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", validBody, true))
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+	})
+
+	t.Run("returns 500 when KV store fails", func(t *testing.T) {
+		p := newTestPlugin(&stubAPI{
+			getFileInfo: func(string) (*model.FileInfo, *model.AppError) {
+				return &model.FileInfo{Id: "file-1", CreatorId: "user-1", ChannelId: "channel-1", MimeType: "audio/ogg"}, nil
+			},
+			kvCompareAndSet: func(string, []byte, []byte) (bool, *model.AppError) {
+				return false, model.NewAppError("KVCompareAndSet", "db_err", nil, "", http.StatusInternalServerError)
+			},
+		})
+
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", validBody, true))
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+		}
+	})
+
+	t.Run("releases KV lock when CreatePost fails", func(t *testing.T) {
+		api := &stubAPI{
+			getFileInfo: func(string) (*model.FileInfo, *model.AppError) {
+				return &model.FileInfo{Id: "file-1", CreatorId: "user-1", ChannelId: "channel-1", MimeType: "audio/ogg"}, nil
+			},
+			createPost: func(*model.Post) (*model.Post, *model.AppError) {
+				return nil, model.NewAppError("CreatePost", "err", nil, "", http.StatusForbidden)
+			},
+		}
+		p := newTestPlugin(api)
+
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", validBody, true))
+		if rec.Code != http.StatusForbidden {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		}
+		if !reflect.DeepEqual(api.deletedKeys, []string{"voice_file:file-1"}) {
+			t.Fatalf("deletedKeys = %v, want [voice_file:file-1]", api.deletedKeys)
+		}
+	})
+}
+
+func TestServeHTTPSuccess(t *testing.T) {
+	waveform := validWaveform()
+	payload, err := json.Marshal(createVoicePostRequest{
+		ChannelID: "channel-1",
+		FileIDs:   []string{"file-1"},
+		Duration:  12.4,
+		Waveform:  waveform,
+	})
+	if err != nil {
+		t.Fatalf("marshal failed: %v", err)
+	}
+
+	t.Run("creates post for audio/* upload with X-Requested-With", func(t *testing.T) {
+		var savedPost *model.Post
+		p := newTestPlugin(&stubAPI{
+			getFileInfo: func(string) (*model.FileInfo, *model.AppError) {
+				return &model.FileInfo{Id: "file-1", CreatorId: "user-1", ChannelId: "channel-1", MimeType: "audio/ogg; codecs=opus", Extension: "ogg"}, nil
+			},
+			createPost: func(post *model.Post) (*model.Post, *model.AppError) {
+				savedPost = post
+				created := *post
+				created.Id = "post-1"
+				return &created, nil
+			},
+		})
+
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", string(payload), true))
+
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		}
+		if got := rec.Header().Get("Content-Type"); got != "application/json" {
+			t.Fatalf("Content-Type = %q, want application/json", got)
+		}
+		if savedPost == nil || savedPost.Type != voicePostType || savedPost.Props["voice_file_id"] != "file-1" || savedPost.Props["voice_duration"] != 12.4 {
+			t.Fatalf("unexpected saved post: %+v", savedPost)
+		}
+		var created model.Post
+		if err := json.NewDecoder(bytes.NewReader(rec.Body.Bytes())).Decode(&created); err != nil {
+			t.Fatalf("decode response failed: %v", err)
+		}
+		if created.Id != "post-1" || created.Type != voicePostType {
+			t.Fatalf("created post = %+v", created)
+		}
+	})
+
+	t.Run("creates post for video/webm audio container with bearer auth", func(t *testing.T) {
+		p := newTestPlugin(&stubAPI{
+			getFileInfo: func(string) (*model.FileInfo, *model.AppError) {
+				return &model.FileInfo{Id: "file-1", CreatorId: "user-1", ChannelId: "channel-1", MimeType: "video/webm", Extension: "webm"}, nil
+			},
+			createPost: func(post *model.Post) (*model.Post, *model.AppError) {
+				created := *post
+				created.Id = "post-2"
+				return &created, nil
+			},
+		})
+
+		req := newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", `{"channel_id":"channel-1","file_ids":["file-1"]}`, false)
+		req.Header.Set("Authorization", "Bearer user-token")
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, req)
+
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		}
+	})
 }

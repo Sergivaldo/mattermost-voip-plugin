@@ -2,8 +2,8 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
-## Novidades da versão 0.3.28
-- Interagir com a barra de progresso ou com o player não propaga cliques para o post, evitando abrir a aba de thread ao mover o áudio.
+## Novidades da versão 0.3.29
+- Endpoint Go valida permissão no canal, cabeçalho anti-CSRF, corpo JSON único e bloqueio atômico contra reuso de arquivos de áudio.
 
 ## Premissas iniciais
 - Mattermost Server mínimo: 11.7.0 (ajustar à versão real)

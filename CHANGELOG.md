@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.29
+- Endpoint Go valida permissão no canal, cabeçalho anti-CSRF, corpo JSON único e bloqueio atômico contra reuso de arquivos de áudio.
+
 ## 0.3.28
 - Interagir com a barra de progresso ou com o player não propaga cliques para o post, evitando abrir a aba de thread ao mover o áudio.
 

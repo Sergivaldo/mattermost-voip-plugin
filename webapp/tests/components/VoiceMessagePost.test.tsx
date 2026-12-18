@@ -1,4 +1,5 @@
 import React from 'react';
+import {readFileSync} from 'node:fs';
 import {cleanup, render, screen} from '@testing-library/react';
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import type {Post} from '@mattermost/types/posts';
@@ -40,5 +41,20 @@ describe('VoiceMessagePost', () => {
 
     expect(screen.getByText('Áudio indisponível.')).toBeTruthy();
     expect(screen.queryByLabelText('Mensagem de voz')).toBeNull();
+  });
+
+  it('hides Mattermost native attachment list when custom voice post is rendered', () => {
+    const post = {
+      props: {voice_file_id: 'voice-file-1'},
+      file_ids: ['voice-file-1'],
+      message: '',
+    } as unknown as Post;
+    render(<VoiceMessagePost post={post} />);
+
+    expect(screen.getByLabelText('Mensagem de voz').getAttribute('src')).toBe('/api/v4/files/voice-file-1');
+    const styles = readFileSync('src/styles/voice-message.css', 'utf8');
+    expect(styles).toMatch(/\.post__body:has\(\.MattermostVoiceMessages-post\)\s+\[data-testid='fileAttachmentList'\]/);
+    expect(styles).toMatch(/\.post__body:has\(\.MattermostVoiceMessages-post\)\s+\.post-image__columns/);
+    expect(styles).toMatch(/\.post__body:has\(\.MattermostVoiceMessages-post\)\s+\.file-view--single/);
   });
 });

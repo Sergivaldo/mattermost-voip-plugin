@@ -38,7 +38,7 @@ func newVoicePost(userID, channelID, fileID string, duration float64, waveform [
 	}
 	return &model.Post{
 		UserId: userID, ChannelId: channelID, Message: "", Type: voicePostType,
-		Props: props,
+		FileIds: []string{fileID}, Props: props,
 	}
 }
 

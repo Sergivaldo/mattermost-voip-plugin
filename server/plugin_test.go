@@ -64,14 +64,14 @@ func (s *stubAPI) LogWarn(_ string, _ ...interface{}) {
 	s.warnLogs++
 }
 
-func TestNewVoicePostStoresFileIDWithoutAttachment(t *testing.T) {
+func TestNewVoicePostIncludesFileIDAttachment(t *testing.T) {
 	post := newVoicePost("user-1", "channel-1", "file-1", 12.8, []int{0, 99})
 
 	if post.Type != voicePostType {
 		t.Fatalf("post type = %q, want %q", post.Type, voicePostType)
 	}
-	if len(post.FileIds) != 0 {
-		t.Fatalf("post has file IDs %v, want none", post.FileIds)
+	if !reflect.DeepEqual(post.FileIds, model.StringArray{"file-1"}) {
+		t.Fatalf("post file IDs = %v, want [file-1]", post.FileIds)
 	}
 	if got, ok := post.Props["voice_file_id"].(string); !ok || got != "file-1" {
 		t.Fatalf("voice_file_id = %v, want %q", post.Props["voice_file_id"], "file-1")
@@ -358,7 +358,7 @@ func TestServeHTTPSuccess(t *testing.T) {
 		if got := rec.Header().Get("Content-Type"); got != "application/json" {
 			t.Fatalf("Content-Type = %q, want application/json", got)
 		}
-		if savedPost == nil || savedPost.Type != voicePostType || savedPost.Props["voice_file_id"] != "file-1" || savedPost.Props["voice_duration"] != 12.4 {
+		if savedPost == nil || savedPost.Type != voicePostType || !reflect.DeepEqual(savedPost.FileIds, model.StringArray{"file-1"}) || savedPost.Props["voice_file_id"] != "file-1" || savedPost.Props["voice_duration"] != 12.4 {
 			t.Fatalf("unexpected saved post: %+v", savedPost)
 		}
 		var created model.Post

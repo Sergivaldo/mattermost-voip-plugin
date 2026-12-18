@@ -77,6 +77,11 @@
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-retryButton:hover { background: var(--button-bg-hover, #145dbd); }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-cancelButton { background: transparent; }
 .MattermostVoiceMessages-post { max-width: 480px; }
+.post__body:has(.MattermostVoiceMessages-post) [data-testid='fileAttachmentList'],
+.post__body:has(.MattermostVoiceMessages-post) .post-image__columns,
+.post__body:has(.MattermostVoiceMessages-post) .file-view--single {
+  display: none;
+}
 .MattermostVoiceMessages-messagePlayer {
   display: flex; align-items: center; gap: 10px; width: min(100%, 420px); min-height: 44px;
   box-sizing: border-box; padding: 6px 10px; border-radius: var(--button-border-radius, 4px);

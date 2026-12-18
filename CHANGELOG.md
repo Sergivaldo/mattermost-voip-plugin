@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.30
+- Adiciona suíte completa de testes unitários em Go cobrindo roteamento, autenticação, anti-CSRF, validação de payload, permissões, bloqueio de arquivo e respostas do endpoint `/voice-posts`.
+
 ## 0.3.29
 - Endpoint Go valida permissão no canal, cabeçalho anti-CSRF, corpo JSON único e bloqueio atômico contra reuso de arquivos de áudio.
 

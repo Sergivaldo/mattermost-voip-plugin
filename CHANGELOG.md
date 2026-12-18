@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.31
+- Posts de voz agora mantêm `file_ids` vinculados no Mattermost para exibir o arquivo de áudio para download caso o plugin esteja desativado, ocultando a duplicação visual enquanto o plugin estiver ativo.
+
 ## 0.3.30
 - Adiciona suíte completa de testes unitários em Go cobrindo roteamento, autenticação, anti-CSRF, validação de payload, permissões, bloqueio de arquivo e respostas do endpoint `/voice-posts`.
 

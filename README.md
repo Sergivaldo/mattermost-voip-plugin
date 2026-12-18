@@ -2,8 +2,8 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
-## Novidades da versão 0.3.30
-- Adiciona suíte completa de testes unitários em Go cobrindo roteamento, autenticação, anti-CSRF, validação de payload, permissões, bloqueio de arquivo e respostas do endpoint `/voice-posts`.
+## Novidades da versão 0.3.31
+- Posts de voz agora mantêm `file_ids` vinculados no Mattermost para exibir o arquivo de áudio para download caso o plugin esteja desativado, ocultando a duplicação visual enquanto o plugin estiver ativo.
 
 ## Premissas iniciais
 - Mattermost Server mínimo: 11.7.0 (ajustar à versão real)

@@ -70,6 +70,7 @@ export default function VoicePlayerVolumeControl({volumePercent, onChange}: Voic
           <input
             type="range"
             className="MattermostVoiceMessages-volumeSlider"
+            style={{'--volume-progress': `${volumePercent / 2}%`} as React.CSSProperties}
             min={0}
             max={200}
             step={10}

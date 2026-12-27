@@ -122,8 +122,25 @@
   color: var(--center-channel-color, #222); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
   white-space: nowrap;
 }
-.MattermostVoiceMessages-volumeSlider {
-  width: 160px; margin: 0; accent-color: var(--button-bg, #166de0); cursor: pointer;
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumePopover input[type='range'].MattermostVoiceMessages-volumeSlider {
+  display: block; flex: 0 0 140px; width: 140px; min-width: 140px; max-width: 140px; height: 20px;
+  margin: 0; padding: 0; border: 0; background: transparent; cursor: pointer;
+  -webkit-appearance: none; appearance: none;
+}
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumePopover input[type='range'].MattermostVoiceMessages-volumeSlider::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--button-bg, #166de0) 0 var(--volume-progress, 50%), color-mix(in srgb, var(--center-channel-color, #222) 28%, transparent) var(--volume-progress, 50%) 100%);
+}
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumePopover input[type='range'].MattermostVoiceMessages-volumeSlider::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 14px; height: 14px; margin-top: -5px;
+  border: 0; border-radius: 50%; background: var(--button-bg, #166de0); cursor: pointer;
+}
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumePopover input[type='range'].MattermostVoiceMessages-volumeSlider::-moz-range-track {
+  height: 4px; border-radius: 2px;
+  background: linear-gradient(to right, var(--button-bg, #166de0) 0 var(--volume-progress, 50%), color-mix(in srgb, var(--center-channel-color, #222) 28%, transparent) var(--volume-progress, 50%) 100%);
+}
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumePopover input[type='range'].MattermostVoiceMessages-volumeSlider::-moz-range-thumb {
+  width: 14px; height: 14px; border: 0; border-radius: 50%; background: var(--button-bg, #166de0); cursor: pointer;
 }
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumeMuteButton,
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumeValue {

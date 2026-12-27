@@ -60,11 +60,11 @@ describe('voiceApi', () => {
     expect(rememberedFileId).toBe('uploaded-file-1');
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[0][0]).toBe('/api/v4/files');
-    expect(fetchMock.mock.calls[1][0]).toContain('/voice-posts');
+    expect(fetchMock.mock.calls[1][0]).toBe('/plugins/junior.sergivaldo.mattermost-voice-messages/voice-posts');
 
     await sendVoiceMessage('channel-1', new Blob(['audio']), {uploadedFileId: rememberedFileId});
     expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(fetchMock.mock.calls[2][0]).toContain('/voice-posts');
+    expect(fetchMock.mock.calls[2][0]).toBe('/plugins/junior.sergivaldo.mattermost-voice-messages/voice-posts');
     expect(JSON.parse(fetchMock.mock.calls[2][1].body as string).file_ids).toEqual(['uploaded-file-1']);
   });
 });

@@ -1,4 +1,4 @@
-PLUGIN_ID := com.example.mattermost-voice-messages
+PLUGIN_ID := junior.sergivaldo.mattermost-voice-messages
 PLUGIN_VERSION := 0.3.31
 
 ifeq ($(shell uname -s),Darwin)

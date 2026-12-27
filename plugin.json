@@ -2,7 +2,7 @@
   "id": "junior.sergivaldo.mattermost-voice-messages",
   "name": "Voice Messages",
   "description": "Record and play voice messages in Mattermost Web and Desktop.",
-  "version": "0.3.32",
+  "version": "0.3.33",
   "min_server_version": "11.7.0",
   "server": {
     "executables": {

@@ -2,6 +2,9 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
+## Novidades da versão 0.3.33
+- Gravação passa a explicitar `autoGainControl`, `echoCancellation` e `noiseSuppression` no microfone, eleva o bitrate de `audio/mp4` no Safari para `64 kbps` e aplica ganho com limitador suave via Web Audio quando o contexto está ativo.
+
 ## Novidades da versão 0.3.32
 - Define o ID oficial do plugin para `junior.sergivaldo.mattermost-voice-messages` no manifesto, `Makefile`, Web App e testes da API.
 

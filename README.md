@@ -2,6 +2,9 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
+## Novidades da versão 0.3.32
+- Define o ID oficial do plugin para `junior.sergivaldo.mattermost-voice-messages` no manifesto, `Makefile`, Web App e testes da API.
+
 ## Novidades da versão 0.3.31
 - Posts de voz agora mantêm `file_ids` vinculados no Mattermost para exibir o arquivo de áudio para download caso o plugin esteja desativado, ocultando a duplicação visual enquanto o plugin estiver ativo.
 
@@ -12,7 +15,7 @@ Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componen
 - Node: 24.13.1 (`.nvmrc`)
 - Go: 1.26.10
 - Empacotamento inicial: Linux/amd64
-- ID provisório: `com.example.mattermost-voice-messages`
+- ID do plugin: `junior.sergivaldo.mattermost-voice-messages`
 
 ## Entrada para gravar
 A opção “Mensagem de voz”, com ícone de microfone, aparece no menu de anexos do composer. Ao selecionar, o gravador atual cobre o composer; prévia, descarte e envio mantêm o mesmo fluxo.

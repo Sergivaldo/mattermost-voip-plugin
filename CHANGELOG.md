@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.32
+- Define o ID oficial do plugin para `junior.sergivaldo.mattermost-voice-messages` no manifesto, `Makefile`, Web App e testes da API.
+
 ## 0.3.31
 - Posts de voz agora mantêm `file_ids` vinculados no Mattermost para exibir o arquivo de áudio para download caso o plugin esteja desativado, ocultando a duplicação visual enquanto o plugin estiver ativo.
 

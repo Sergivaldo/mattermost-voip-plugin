@@ -14,6 +14,7 @@ class MockMediaRecorder {
   static isTypeSupported = vi.fn(() => true);
   static emitAudio = true;
   static instance: MockMediaRecorder;
+  static stream: MediaStream | undefined;
   static options: MediaRecorderOptions | undefined;
   static timeslice: number | undefined;
   readonly mimeType = 'audio/webm;codecs=opus';
@@ -22,8 +23,9 @@ class MockMediaRecorder {
   onerror: ((event: Event) => void) | null = null;
   onstop: ((event: Event) => void) | null = null;
 
-  constructor(_stream?: MediaStream, options?: MediaRecorderOptions) {
+  constructor(stream?: MediaStream, options?: MediaRecorderOptions) {
     MockMediaRecorder.instance = this;
+    MockMediaRecorder.stream = stream;
     MockMediaRecorder.options = options;
   }
 
@@ -66,6 +68,7 @@ describe('VoiceAttachmentRecorder flow', () => {
 
   beforeEach(() => {
     ({getUserMedia, stopTrack} = setupMedia());
+    MockMediaRecorder.isTypeSupported = vi.fn(() => true);
     MockMediaRecorder.emitAudio = true;
     sendVoiceMessageMock.mockResolvedValue(undefined);
   });
@@ -82,7 +85,9 @@ describe('VoiceAttachmentRecorder flow', () => {
     act(() => { openVoiceRecorder('channel-1'); });
 
     await act(async () => { await Promise.resolve(); });
-    expect(getUserMedia).toHaveBeenCalledWith({audio: true});
+    expect(getUserMedia).toHaveBeenCalledWith({
+      audio: {autoGainControl: true, echoCancellation: true, noiseSuppression: true},
+    });
     expect(MockMediaRecorder.options?.audioBitsPerSecond).toBe(24_000);
     expect(MockMediaRecorder.timeslice).toBe(1000);
     expect(screen.getByRole('button', {name: 'Parar gravação'})).toBeTruthy();
@@ -337,5 +342,68 @@ describe('VoiceAttachmentRecorder flow', () => {
     vi.setSystemTime(Date.now() + (maxRecordingSeconds - 20) * 1000);
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     expect(container.querySelector('.MattermostVoiceMessages-timerLimit')?.classList.contains('is-near-limit')).toBe(true);
+  });
+
+  it('falls back to default audio constraints when voice constraints are rejected', async () => {
+    const rawStream = {getTracks: () => [{stop: stopTrack}]} as unknown as MediaStream;
+    getUserMedia
+      .mockRejectedValueOnce(new DOMException('Unsupported constraint', 'OverconstrainedError'))
+      .mockResolvedValueOnce(rawStream);
+
+    render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+
+    expect(getUserMedia).toHaveBeenNthCalledWith(1, {
+      audio: {autoGainControl: true, echoCancellation: true, noiseSuppression: true},
+    });
+    expect(getUserMedia).toHaveBeenNthCalledWith(2, {audio: true});
+    expect(MockMediaRecorder.stream).toBe(rawStream);
+  });
+
+  it('boosts Safari audio/mp4 bitrate and mic gain when AudioContext is running, and falls back when suspended', async () => {
+    MockMediaRecorder.isTypeSupported = vi.fn((mimeType: string) => mimeType === 'audio/mp4');
+    const stopBoostedTrack = vi.fn();
+    const boostedStream = {getTracks: () => [{stop: stopBoostedTrack}], getAudioTracks: () => [{stop: stopBoostedTrack}]} as unknown as MediaStream;
+    const gainNode = {gain: {value: 1}, connect: vi.fn()};
+    const compressorNode = {
+      threshold: {value: 0},
+      knee: {value: 0},
+      ratio: {value: 0},
+      attack: {value: 0},
+      release: {value: 0},
+      connect: vi.fn(),
+    };
+    let contextState: AudioContextState = 'running';
+    vi.stubGlobal('AudioContext', class {
+      get state() { return contextState; }
+      resume = vi.fn(async () => undefined);
+      createMediaStreamSource = vi.fn(() => ({connect: vi.fn()}));
+      createAnalyser = vi.fn(() => ({fftSize: 256, getFloatTimeDomainData: vi.fn()}));
+      createGain = vi.fn(() => gainNode);
+      createDynamicsCompressor = vi.fn(() => compressorNode);
+      createMediaStreamDestination = vi.fn(() => ({stream: boostedStream}));
+      close = vi.fn(async () => undefined);
+    });
+
+    const {unmount} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+
+    expect(MockMediaRecorder.options).toEqual({audioBitsPerSecond: 64_000, mimeType: 'audio/mp4'});
+    expect(gainNode.gain.value).toBe(1.6);
+    expect(MockMediaRecorder.stream).toBe(boostedStream);
+
+    fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
+    await screen.findByLabelText('Prévia da mensagem de voz');
+    expect(stopBoostedTrack).toHaveBeenCalledOnce();
+    unmount();
+
+    contextState = 'suspended';
+    const rawStream = {getTracks: () => [{stop: stopTrack}]} as unknown as MediaStream;
+    getUserMedia.mockResolvedValueOnce(rawStream);
+
+    render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    await startFromMicrophone();
+    expect(MockMediaRecorder.options).toEqual({audioBitsPerSecond: 64_000, mimeType: 'audio/mp4'});
+    expect(MockMediaRecorder.stream).toBe(rawStream);
   });
 });

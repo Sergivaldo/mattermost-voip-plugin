@@ -7,10 +7,33 @@ export interface VoiceRecorderWriterCallbacks {
 }
 
 const mimeTypes = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4'];
-const audioBitrate = 24_000;
+const opusAudioBitrate = 24_000;
+const mp4AudioBitrate = 64_000;
+const mp4InputGain = 1.6;
 const recordingChunkIntervalMs = 1_000;
 const peakSampleIntervalMs = 100;
 export const maxRecordingSeconds = 5 * 60;
+const voiceAudioConstraints: MediaTrackConstraints = {
+  autoGainControl: true,
+  echoCancellation: true,
+  noiseSuppression: true,
+};
+
+function bitrateForMimeType(mimeType?: string): number {
+  return mimeType?.toLowerCase().includes('mp4') ? mp4AudioBitrate : opusAudioBitrate;
+}
+
+async function openMicrophoneStream(): Promise<MediaStream> {
+  try {
+    return await navigator.mediaDevices.getUserMedia({audio: voiceAudioConstraints});
+  } catch (cause) {
+    const name = cause instanceof DOMException ? cause.name : '';
+    if (name === 'OverconstrainedError' || name === 'TypeError') {
+      return navigator.mediaDevices.getUserMedia({audio: true});
+    }
+    throw cause;
+  }
+}
 
 function microphoneError(cause: unknown): string {
   const name = cause instanceof DOMException ? cause.name : '';
@@ -29,6 +52,7 @@ function microphoneError(cause: unknown): string {
 export default class VoiceRecorderWriter {
   private recorder: MediaRecorder | null = null;
   private stream: MediaStream | null = null;
+  private processedStream: MediaStream | null = null;
   private chunks: BlobPart[] = [];
   private recordedPeaks: number[] = [];
   private meterContext: AudioContext | null = null;
@@ -49,25 +73,28 @@ export default class VoiceRecorderWriter {
       return;
     }
 
+    this.createMeterContext();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({audio: true});
+      const stream = await openMicrophoneStream();
       if (this.disposed) {
         stream.getTracks().forEach((track) => track.stop());
+        this.stopStream();
         return;
       }
       this.stream = stream;
       this.chunks = [];
       this.recordedPeaks = [];
       const mimeType = mimeTypes.find((type) => MediaRecorder.isTypeSupported(type));
-      const options: MediaRecorderOptions = {audioBitsPerSecond: audioBitrate};
+      const recordingStream = this.setupAudioPipeline(stream, Boolean(mimeType?.toLowerCase().includes('mp4')));
+      const options: MediaRecorderOptions = {audioBitsPerSecond: bitrateForMimeType(mimeType)};
       if (mimeType) options.mimeType = mimeType;
 
-      const recorder = new MediaRecorder(stream, options);
+      const recorder = new MediaRecorder(recordingStream, options);
       this.recorder = recorder;
       recorder.ondataavailable = (event) => { if (event.data.size) this.chunks.push(event.data); };
       recorder.onerror = () => this.complete(null, 'A gravação foi interrompida por um erro. Verifique o microfone e tente gravar novamente.');
       recorder.onstop = () => {
-        const blob = new Blob(this.chunks, {type: recorder.mimeType || 'audio/webm'});
+        const blob = new Blob(this.chunks, {type: recorder.mimeType || mimeType || 'audio/webm'});
         const peaks = this.recordedPeaks;
         const duration = (Date.now() - this.startedAt) / 1000;
         this.chunks = [];
@@ -81,7 +108,6 @@ export default class VoiceRecorderWriter {
       };
 
       this.startedAt = Date.now();
-      this.startPeakSampler(stream);
       recorder.start(recordingChunkIntervalMs);
       this.callbacks.onRecording();
       this.timer = window.setInterval(() => {
@@ -108,14 +134,57 @@ export default class VoiceRecorderWriter {
     if (!this.disposed) this.callbacks.onComplete(blob, error);
   }
 
-  private startPeakSampler(stream: MediaStream): void {
-    if (typeof AudioContext === 'undefined') return;
+  private createMeterContext(): AudioContext | null {
+    if (typeof AudioContext === 'undefined') return null;
     try {
       const context = new AudioContext();
+      void context.resume?.().catch(() => undefined);
+      this.meterContext = context;
+      return context;
+    } catch {
+      return null;
+    }
+  }
+
+  private setupAudioPipeline(stream: MediaStream, boostLevel: boolean): MediaStream {
+    const context = this.meterContext;
+    if (!context) return stream;
+    try {
       const source = context.createMediaStreamSource(stream);
       const analyser = context.createAnalyser();
       analyser.fftSize = 256;
-      source.connect(analyser);
+      let recordedStream = stream;
+      let meterInput: AudioNode = source;
+
+      if (boostLevel && context.state === 'running'
+        && typeof context.createMediaStreamDestination === 'function'
+        && typeof context.createGain === 'function') {
+        const gainNode = context.createGain();
+        gainNode.gain.value = mp4InputGain;
+        source.connect(gainNode);
+        let destinationInput: AudioNode = gainNode;
+
+        if (typeof context.createDynamicsCompressor === 'function') {
+          const compressor = context.createDynamicsCompressor();
+          compressor.threshold.value = -6;
+          compressor.knee.value = 12;
+          compressor.ratio.value = 12;
+          compressor.attack.value = 0.003;
+          compressor.release.value = 0.1;
+          gainNode.connect(compressor);
+          destinationInput = compressor;
+        }
+
+        const destination = context.createMediaStreamDestination();
+        destinationInput.connect(destination);
+        if (destination.stream.getAudioTracks().length > 0) {
+          recordedStream = destination.stream;
+          this.processedStream = destination.stream;
+          meterInput = destinationInput;
+        }
+      }
+
+      meterInput.connect(analyser);
       const buffer = new Float32Array(analyser.fftSize);
       const sample = (): void => {
         analyser.getFloatTimeDomainData(buffer);
@@ -127,10 +196,11 @@ export default class VoiceRecorderWriter {
         this.callbacks.onLevel?.(peak);
       };
       sample();
-      this.meterContext = context;
       this.meterTimer = window.setInterval(sample, peakSampleIntervalMs);
+      return recordedStream;
     } catch {
       this.stopPeakSampler();
+      return stream;
     }
   }
 
@@ -145,6 +215,8 @@ export default class VoiceRecorderWriter {
 
   private stopStream(): void {
     this.stopPeakSampler();
+    this.processedStream?.getTracks().forEach((track) => track.stop());
+    this.processedStream = null;
     this.stream?.getTracks().forEach((track) => track.stop());
     this.stream = null;
   }

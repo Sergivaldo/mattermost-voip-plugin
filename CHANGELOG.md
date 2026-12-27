@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 1.0.0
+- Oficializa a primeira versão estável para Mattermost Web e Desktop (`junior.sergivaldo.mattermost-voice-messages`), consolidando player com streaming direto e controle de volume até `200%`, gravação otimizada para Safari/Chrome/Desktop, endurecimento de segurança no endpoint Go, suítes de testes em Go/Vitest e fallback para download quando o plugin está desativado.
+
 ## 0.3.34
 - Adiciona controle de volume no player de áudio de `0%` a `200%` (padrão `100%`), com slider no popover, silenciamento rápido e amplificação via Web Audio `GainNode`.
 

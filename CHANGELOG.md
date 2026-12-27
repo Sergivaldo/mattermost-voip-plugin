@@ -1,5 +1,8 @@
 # Histórico de versões
 
+## 0.3.34
+- Adiciona controle de volume no player de áudio de `0%` a `200%` (padrão `100%`), com slider no popover, silenciamento rápido e amplificação via Web Audio `GainNode`.
+
 ## 0.3.33
 - Gravação passa a explicitar `autoGainControl`, `echoCancellation` e `noiseSuppression` no microfone, eleva o bitrate de `audio/mp4` no Safari para `64 kbps` e aplica ganho com limitador suave via Web Audio quando o contexto está ativo.
 

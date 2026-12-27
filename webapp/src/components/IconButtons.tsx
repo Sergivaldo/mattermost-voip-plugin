@@ -12,6 +12,22 @@ function Icon({name, className = ''}: IconProps): JSX.Element {
 export const MicrophoneIcon = (props: {className?: string}): JSX.Element => <Icon name="microphone" {...props} />;
 export const DownloadIcon = (props: {className?: string}): JSX.Element => <Icon name="download-outline" {...props} />;
 
+export function VolumeIcon({level}: {level: number}): JSX.Element {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+      <path d="M3 9v6h4l5 5V4L7 9H3z" />
+      {level === 0 ? (
+        <path d="M16.5 9.4 15.1 8l-2.6 2.6L9.9 8 8.5 9.4l2.6 2.6-2.6 2.6L9.9 16l2.6-2.6 2.6 2.6 1.4-1.4-2.6-2.6 2.6-2.6z" transform="translate(4 0)" />
+      ) : (
+        <>
+          <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z" />
+          {level > 100 && <path d="M14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z" />}
+        </>
+      )}
+    </svg>
+  );
+}
+
 type ButtonProps = Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type' | 'className' | 'aria-label'>;
 
 interface IconButtonProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'type'> {

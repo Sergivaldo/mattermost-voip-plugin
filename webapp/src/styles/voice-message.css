@@ -102,8 +102,42 @@
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton {
   padding: 4px; border-radius: 4px; font-size: 12px;
 }
+.MattermostVoiceMessages-volumeControl {
+  position: relative; display: inline-flex; flex: 0 0 auto; align-items: center;
+}
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumeButton {
+  display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; gap: 3px;
+  min-width: 28px; height: 28px; min-height: 0; padding: 4px; border: 0; border-radius: 4px;
+  background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: 11px;
+}
+.MattermostVoiceMessages-volumeButton.is-boosted {
+  color: var(--button-bg, #166de0); font-weight: 600;
+}
+.MattermostVoiceMessages-volumeBadge { font-variant-numeric: tabular-nums; }
+.MattermostVoiceMessages-volumePopover {
+  position: absolute; right: 0; bottom: calc(100% + 6px); z-index: 200;
+  display: flex; align-items: center; gap: 8px; padding: 6px 10px;
+  border: 1px solid color-mix(in srgb, var(--center-channel-color, #222) 16%, transparent);
+  border-radius: 6px; background: var(--center-channel-bg, #fff);
+  color: var(--center-channel-color, #222); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+  white-space: nowrap;
+}
+.MattermostVoiceMessages-volumeSlider {
+  width: 96px; margin: 0; accent-color: var(--button-bg, #166de0); cursor: pointer;
+}
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumeMuteButton,
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumeValue {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 0; border: 0; border-radius: 4px; padding: 2px 4px;
+  background: transparent; color: inherit; cursor: pointer; font: inherit;
+  font-size: 11px; font-variant-numeric: tabular-nums;
+}
+.MattermostVoiceMessages-volumeValue { min-width: 38px; text-align: right; }
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton:hover,
-.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton:hover {
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton:hover,
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumeButton:hover,
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumeMuteButton:hover,
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumeValue:hover {
   background: color-mix(in srgb, var(--center-channel-color, #222) 10%, transparent);
 }
 .MattermostVoiceMessages-messageWaveform {

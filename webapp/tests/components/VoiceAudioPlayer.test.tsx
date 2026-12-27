@@ -377,4 +377,67 @@ describe('VoiceAudioPlayer', () => {
     await waitFor(() => expect(decodeAudioData).toHaveBeenCalledOnce());
     await waitFor(() => expect(container.querySelector('.MattermostVoiceMessages-staticProgress')).toBeTruthy());
   });
+
+  it('defaults to 100% volume and supports muting, sliding up to 200% gain boost, and resetting', async () => {
+    const gainNode = {gain: {value: 1}, connect: vi.fn()};
+    const sourceNode = {connect: vi.fn()};
+    const resume = vi.fn(async () => undefined);
+    const close = vi.fn(async () => undefined);
+    const createMediaElementSource = vi.fn(() => sourceNode);
+    let contextState: AudioContextState = 'suspended';
+
+    class GainMockAudioContext {
+      get state() { return contextState; }
+      destination = {} as AudioDestinationNode;
+      createMediaElementSource = createMediaElementSource;
+      createGain = vi.fn(() => gainNode);
+      resume = resume;
+      close = close;
+    }
+    Object.defineProperty(globalThis, 'AudioContext', {configurable: true, value: GainMockAudioContext});
+
+    const {unmount} = render(<VoiceAudioPlayer src="/api/v4/files/file-volume" ariaLabel="Áudio com volume" storedDuration={10} />);
+    const audio = screen.getByLabelText('Áudio com volume') as HTMLAudioElement;
+    Object.defineProperty(audio, 'play', {configurable: true, value: vi.fn(async () => undefined)});
+
+    expect(audio.volume).toBe(1);
+    const trigger = screen.getByRole('button', {name: 'Volume 100%'});
+    expect(createMediaElementSource).not.toHaveBeenCalled();
+
+    fireEvent.click(trigger);
+    const slider = screen.getByRole('slider', {name: 'Volume do áudio'}) as HTMLInputElement;
+    expect(slider.value).toBe('100');
+    expect(slider.max).toBe('200');
+
+    fireEvent.change(slider, {target: {value: '50'}});
+    expect(audio.volume).toBe(0.5);
+    expect(createMediaElementSource).not.toHaveBeenCalled();
+
+    fireEvent.change(slider, {target: {value: '200'}});
+    expect(createMediaElementSource).toHaveBeenCalledOnce();
+    expect(gainNode.gain.value).toBe(2);
+    expect(audio.volume).toBe(1);
+    expect(screen.getByRole('button', {name: 'Volume 200%'}).classList.contains('is-boosted')).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
+    expect(resume).toHaveBeenCalled();
+
+    fireEvent.change(slider, {target: {value: '50'}});
+    expect(createMediaElementSource).toHaveBeenCalledOnce();
+    expect(gainNode.gain.value).toBe(0.5);
+
+    fireEvent.click(screen.getByRole('button', {name: 'Silenciar áudio'}));
+    expect(gainNode.gain.value).toBe(0);
+    fireEvent.click(screen.getByRole('button', {name: 'Ativar som'}));
+    expect(gainNode.gain.value).toBe(0.5);
+
+    fireEvent.click(screen.getByRole('button', {name: 'Restaurar volume para 100%'}));
+    expect(gainNode.gain.value).toBe(1);
+
+    fireEvent.keyDown(document, {key: 'Escape'});
+    expect(screen.queryByRole('dialog', {name: 'Controle de volume'})).toBeNull();
+
+    unmount();
+    expect(close).toHaveBeenCalledOnce();
+  });
 });

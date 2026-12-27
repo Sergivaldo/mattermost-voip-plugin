@@ -4,12 +4,26 @@ import {formatTime} from '../utils/DateTimeUtils';
 import {readAudioMetadata, waveformToHeights} from '../utils/AudioMetadata';
 import VoiceAudioPlayerController from './VoiceAudioPlayerController';
 import VoicePlayerProgressBar, {updateProgressBars} from './VoicePlayerProgressBar';
+import VoicePlayerVolumeControl from './VoicePlayerVolumeControl';
 import ProgressIndicator from './ProgressIndicator';
 
 const barCount = 48;
+const defaultVolumePercent = 100;
+const maxVolumePercent = 200;
+
+interface AudioGainGraph {
+  context: AudioContext;
+  gain: GainNode;
+}
+
+function clampVolumePercent(value: number): number {
+  if (!Number.isFinite(value)) return defaultVolumePercent;
+  return Math.max(0, Math.min(maxVolumePercent, Math.round(value)));
+}
 
 export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDuration, storedWaveform}: {src: string; ariaLabel: string; audioBlob?: Blob; storedDuration?: number; storedWaveform?: number[]}): JSX.Element {
   const audio = useRef<HTMLAudioElement>(null);
+  const audioGainGraph = useRef<AudioGainGraph | null>(null);
   const progressBar = useRef<HTMLDivElement>(null);
   const pendingSeek = useRef<number | null>(null);
   const [timeLabel, setTimeLabel] = useState<number | null>(null);
@@ -20,6 +34,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   const [error, setError] = useState(false);
   const [duration, setDuration] = useState(storedDuration && Number.isFinite(storedDuration) && storedDuration > 0 ? storedDuration : 0);
   const [speedIndex, setSpeedIndex] = useState(0);
+  const [volumePercent, setVolumePercent] = useState(defaultVolumePercent);
   const speed = [1, 1.5, 2][speedIndex];
 
   useEffect(() => {
@@ -72,6 +87,47 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
     updateProgressBars(progressBar.current, pendingSeek.current ?? audio.current?.currentTime ?? 0, duration);
   }, [waveformHeights, duration]);
 
+  useEffect(() => {
+    const element = audio.current;
+    if (!element) return;
+
+    const gainFactor = clampVolumePercent(volumePercent) / 100;
+    if (audioGainGraph.current) {
+      element.volume = 1;
+      audioGainGraph.current.gain.gain.value = gainFactor;
+      return;
+    }
+
+    if (gainFactor > 1 && typeof AudioContext !== 'undefined') {
+      try {
+        const context = new AudioContext();
+        if (typeof context.createMediaElementSource === 'function' && typeof context.createGain === 'function') {
+          const source = context.createMediaElementSource(element);
+          const gain = context.createGain();
+          gain.gain.value = gainFactor;
+          source.connect(gain);
+          gain.connect(context.destination);
+          audioGainGraph.current = {context, gain};
+          element.volume = 1;
+          void context.resume?.().catch(() => undefined);
+          return;
+        }
+        void context.close?.().catch(() => undefined);
+      } catch {
+        // Fall back to native element volume if Web Audio cannot wrap the media element.
+      }
+    }
+
+    element.volume = Math.max(0, Math.min(1, gainFactor));
+  }, [volumePercent]);
+
+  useEffect(() => () => {
+    if (audioGainGraph.current) {
+      void audioGainGraph.current.context.close?.().catch(() => undefined);
+      audioGainGraph.current = null;
+    }
+  }, []);
+
   function syncProgress(seconds: number): void {
     updateProgressBars(progressBar.current, seconds, duration);
     if (!Number.isFinite(seconds) || seconds <= 0) {
@@ -84,11 +140,15 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
 
   function togglePlayback(): void {
     if (!audio.current) return;
-    if (audio.current.paused) void controller.current?.play(waveformHeights, async (blob) => {
-      const metadata = await readAudioMetadata(blob);
-      return waveformToHeights(metadata.waveform);
-    }).catch(() => undefined);
-    else controller.current?.pause();
+    if (audio.current.paused) {
+      if (audioGainGraph.current?.context.state === 'suspended') {
+        void audioGainGraph.current.context.resume?.().catch(() => undefined);
+      }
+      void controller.current?.play(waveformHeights, async (blob) => {
+        const metadata = await readAudioMetadata(blob);
+        return waveformToHeights(metadata.waveform);
+      }).catch(() => undefined);
+    } else controller.current?.pause();
   }
   function seek(seconds: number): void {
     if (!audio.current) return;
@@ -141,6 +201,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
       {error && <span className="MattermostVoiceMessages-playerError" role="alert">Não foi possível reproduzir o áudio. Tente novamente.</span>}
       <VoicePlayerProgressBar ref={progressBar} duration={duration} ariaValueNow={timeLabel ?? 0} waveformHeights={waveformHeights} onSeek={seek} onSeekBy={seekBy} />
       <time className="MattermostVoiceMessages-audioTime">{formatTime(timeLabel ?? duration)}</time>
+      <VoicePlayerVolumeControl volumePercent={volumePercent} onChange={(next) => setVolumePercent(clampVolumePercent(next))} />
       <button className="MattermostVoiceMessages-speedButton" type="button" onClick={changeSpeed} aria-label={`Velocidade ${speed}x`}>{speed}x</button>
       <a className="MattermostVoiceMessages-downloadButton" href={src} download aria-label="Baixar áudio" title="Baixar áudio">
         <DownloadIcon />

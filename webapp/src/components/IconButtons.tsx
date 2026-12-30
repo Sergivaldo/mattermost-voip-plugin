@@ -11,6 +11,10 @@ function Icon({name, className = ''}: IconProps): JSX.Element {
 
 export const MicrophoneIcon = (props: {className?: string}): JSX.Element => <Icon name="microphone" {...props} />;
 export const ReplyIcon = (props: {className?: string}): JSX.Element => <Icon name="reply-outline" {...props} />;
+export const BookmarkIcon = (): JSX.Element => <Icon name="bookmark-outline" />;
+export const EditIcon = (): JSX.Element => <Icon name="pencil-outline" />;
+export const DeleteIcon = (): JSX.Element => <Icon name="trash-can-outline" />;
+export const PlusIcon = (): JSX.Element => <Icon name="plus" />;
 export const MoreIcon = (props: {className?: string}): JSX.Element => <Icon name="dots-vertical" {...props} />;
 export const DownloadIcon = (props: {className?: string}): JSX.Element => <Icon name="download-outline" {...props} />;
 

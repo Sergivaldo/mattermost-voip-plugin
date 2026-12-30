@@ -2,6 +2,7 @@ import React, {useEffect, useRef, useState} from 'react';
 import {PlayAudioButton} from './IconButtons';
 import {formatTime} from '../utils/DateTimeUtils';
 import VoiceAudioPlayerController from './VoiceAudioPlayerController';
+import VoiceMarkPins from './VoiceMarkPins';
 import VoicePlayerMenu from './VoicePlayerMenu';
 import VoicePlayerProgressBar, {updateProgressBars} from './VoicePlayerProgressBar';
 import VoicePlayerVolumeControl from './VoicePlayerVolumeControl';
@@ -29,7 +30,7 @@ interface Props {
   storedWaveform?: number[];
   /** Shows only play, progress and speed, for the preview before sending. */
   compact?: boolean;
-  /** Lets the replies that quote this audio play it from the quoted moment. */
+  /** Lets the person mark this audio, and the replies that quote it play it from the quoted moment. */
   postId?: string;
   /** Starts playing from this second as soon as the player opens. */
   playFrom?: number;
@@ -199,11 +200,15 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
       <PlayAudioButton playing={playing} played={played} onClick={togglePlayback} />
       {loading && <ProgressIndicator label="Carregando áudio" />}
       {error && <span className="MattermostVoiceMessages-playerError" role="alert">Não foi possível reproduzir o áudio. Tente novamente.</span>}
-      <VoicePlayerProgressBar ref={progressBar} duration={duration} ariaValueNow={timeLabel ?? 0} waveformHeights={waveformHeights} onSeek={seek} onSeekBy={seekBy} />
+      <div className="MattermostVoiceMessages-waveformArea">
+        <VoicePlayerProgressBar ref={progressBar} duration={duration} ariaValueNow={timeLabel ?? 0} waveformHeights={waveformHeights} onSeek={seek} onSeekBy={seekBy} />
+        <VoiceMarkPins postId={postId} duration={duration} onPlayFrom={startFrom} />
+      </div>
       <time className="MattermostVoiceMessages-audioTime">{formatTime(timeLabel ?? duration)}</time>
       {!compact && <VoicePlayerVolumeControl volumePercent={volumePercent} onChange={changeVolume} onMutedChange={setMuted} />}
       <button className="MattermostVoiceMessages-speedButton" type="button" onClick={changeSpeed} aria-label={`Velocidade ${speed}x`}>{speed}x</button>
-      {!compact && <VoicePlayerMenu src={src} currentSeconds={timeLabel ?? 0} onReply={onReply && replyToCurrentMoment} />}
+      {!compact && <VoicePlayerMenu src={src} currentSeconds={timeLabel ?? 0} postId={postId}
+        onReply={onReply && replyToCurrentMoment} onPause={() => controller.current?.pause()} onPlayFrom={startFrom} />}
     </div>
   );
 }

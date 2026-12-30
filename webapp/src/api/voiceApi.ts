@@ -21,7 +21,7 @@ export function configureSiteURL(siteURL?: string): void {
   }
 }
 
-function path(urlPath: string): string {
+export function path(urlPath: string): string {
   return `${sitePath}${urlPath}`;
 }
 
@@ -32,7 +32,7 @@ function extensionForMimeType(mimeType: string): string {
   return 'webm';
 }
 
-async function responseError(response: Response): Promise<string> {
+export async function responseError(response: Response): Promise<string> {
   const text = await response.text().catch(() => '');
   try {
     const body = JSON.parse(text) as {message?: string; error?: string};

@@ -9,6 +9,8 @@ describe('Plugin', () => {
       registerFileUploadMethod: vi.fn(() => 'menu'),
       registerMessageWillBePostedHook: vi.fn(() => 'hook'),
       registerPostMessageAttachmentComponent: vi.fn(() => 'attachment'),
+      registerWebSocketEventHandler: vi.fn(),
+      unregisterWebSocketEventHandler: vi.fn(),
       registerPostTypeComponent: vi.fn(() => 'post'),
       unregisterComponent: vi.fn(),
       unregisterPostTypeComponent: vi.fn(),
@@ -22,5 +24,6 @@ describe('Plugin', () => {
     plugin.uninitialize(registry);
     expect(registry.unregisterComponent.mock.calls).toEqual([['recorder'], ['recorder'], ['menu'], ['hook'], ['attachment']]);
     expect(registry.unregisterPostTypeComponent).toHaveBeenCalledWith('post');
+    expect(registry.unregisterWebSocketEventHandler).toHaveBeenCalledWith('custom_junior.sergivaldo.mattermost-voice-messages_marks_updated');
   });
 });

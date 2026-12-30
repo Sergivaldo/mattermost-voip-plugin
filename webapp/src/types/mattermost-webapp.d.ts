@@ -7,6 +7,8 @@ export interface PluginRegistry {
   registerFileUploadMethod(icon: JSX.Element, action: () => void, text: ReactNode): string;
   registerMessageWillBePostedHook(hook: (post: Post) => {post: Post}): string;
   registerPostMessageAttachmentComponent(component: ComponentType<{postId: string}>): string;
+  registerWebSocketEventHandler(event: string, handler: (message: {data?: {post_id?: string}}) => void): void;
+  unregisterWebSocketEventHandler(event: string): void;
   registerPostTypeComponent(type: string, component: ComponentType<{post: Post}>): string;
   unregisterComponent(id: string): void;
   unregisterPostTypeComponent(id: string): void;

@@ -1,84 +1,77 @@
-import React, {useEffect, useLayoutEffect, useRef, useState} from 'react';
-import {createPortal} from 'react-dom';
-import {DownloadIcon, MoreIcon, ReplyIcon} from './IconButtons';
+import React, {useLayoutEffect, useRef, useState} from 'react';
+import {BookmarkIcon, DownloadIcon, MoreIcon, ReplyIcon} from './IconButtons';
+import PlayerPopover from './PlayerPopover';
+import VoiceMarksPanel from './VoiceMarksPanel';
+import {useVoiceMarks} from '../marks/marksStore';
+import {maxMarks} from '../marks/VoiceMark';
 import {formatTime} from '../utils/DateTimeUtils';
-
-const gapPx = 4;
 
 interface Props {
   src: string;
   currentSeconds: number;
+  /** Left out where the audio cannot be marked, such as in a quote. */
+  postId?: string;
   /** Left out where the audio cannot be replied to. */
   onReply?: () => void;
+  onPause: () => void;
+  onPlayFrom: (seconds: number) => void;
 }
 
-export default function VoicePlayerMenu({src, currentSeconds, onReply}: Props): JSX.Element {
-  const [open, setOpen] = useState(false);
+export default function VoicePlayerMenu({src, currentSeconds, postId, onReply, onPause, onPlayFrom}: Props): JSX.Element {
+  const [open, setOpen] = useState<'menu' | 'marks' | null>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
+  const items = useRef<HTMLDivElement>(null);
+  const marks = useVoiceMarks(postId);
 
-  function close(): void {
-    setOpen(false);
-    button.current?.focus();
+  function getItems(): HTMLElement[] {
+    return Array.from(items.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []);
   }
 
   useLayoutEffect(() => {
-    if (!open || !button.current || !menu.current) return;
-    const anchor = button.current.getBoundingClientRect();
-    const {style, offsetHeight} = menu.current;
-    const fitsBelow = anchor.bottom + gapPx + offsetHeight <= window.innerHeight;
-    style.right = `${window.innerWidth - anchor.right}px`;
-    style.top = `${fitsBelow ? anchor.bottom + gapPx : Math.max(gapPx, anchor.top - gapPx - offsetHeight)}px`;
-    menu.current.querySelector<HTMLElement>('[role="menuitem"]:not(:disabled)')?.focus();
+    if (open === 'menu') getItems()[0]?.focus();
   }, [open]);
 
-  useEffect(() => {
-    if (!open) return;
-    const closeOutside = (event: Event): void => {
-      const target = event.target as Node;
-      if (!menu.current?.contains(target) && !button.current?.contains(target)) setOpen(false);
-    };
-    const closeMenu = (): void => setOpen(false);
-    document.addEventListener('pointerdown', closeOutside);
-    // The menu does not follow the message, so it closes when the list scrolls.
-    document.addEventListener('scroll', closeMenu, true);
-    window.addEventListener('resize', closeMenu);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('scroll', closeMenu, true);
-      window.removeEventListener('resize', closeMenu);
-    };
-  }, [open]);
+  function close(): void {
+    setOpen(null);
+    button.current?.focus();
+  }
 
-  function handleKeyDown(event: React.KeyboardEvent): void {
-    if (event.key === 'Escape' || event.key === 'Tab') {
+  function handleMenuKeyDown(event: React.KeyboardEvent): void {
+    if (event.key === 'Tab') {
       event.preventDefault();
       close();
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      const items = Array.from(menu.current?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? []);
+      const all = getItems();
       const step = event.key === 'ArrowDown' ? 1 : -1;
-      const current = items.indexOf(document.activeElement as HTMLElement);
-      items[(current + step + items.length) % items.length]?.focus();
+      all[(all.indexOf(document.activeElement as HTMLElement) + step + all.length) % all.length]?.focus();
     }
-    event.stopPropagation();
   }
 
   const canReply = currentSeconds > 0;
   return <>
     <button ref={button} type="button" className="MattermostVoiceMessages-menuButton" aria-label="Mais opções do áudio" title="Mais opções"
-      aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
+      aria-haspopup="menu" aria-expanded={open !== null} onClick={() => setOpen((current) => current ? null : 'menu')}>
       <MoreIcon />
     </button>
-    {/* Mattermost clips what goes outside of the message, so the menu is rendered out of it. */}
-    {open && createPortal(<div ref={menu} className="MattermostVoiceMessages-menu" role="menu" aria-label="Opções do áudio" onKeyDown={handleKeyDown}>
-      {onReply && <button type="button" role="menuitem" disabled={!canReply} onClick={() => { setOpen(false); onReply(); }}>
-        <ReplyIcon />
-        <span>Responder trecho do áudio<small>Pause no trecho que quer responder</small></span>
-        {/* Always takes its space, so that the menu keeps the same size. */}
-        <time hidden={!canReply}>{formatTime(currentSeconds)}</time>
-      </button>}
-      <a role="menuitem" href={src} download onClick={close}><DownloadIcon /><span>Baixar áudio</span></a>
-    </div>, document.body)}
+    {open === 'menu' && <PlayerPopover anchor={button} role="menu" label="Opções do áudio" className="MattermostVoiceMessages-menu" onClose={close} onKeyDown={handleMenuKeyDown}>
+      <div ref={items}>
+        {onReply && <button type="button" role="menuitem" disabled={!canReply} onClick={() => { setOpen(null); onReply(); }}>
+          <ReplyIcon />
+          <span>Responder trecho do áudio<small>Pause no trecho que quer responder</small></span>
+          {/* Always takes its space, so that the menu keeps the same size. */}
+          <time hidden={!canReply}>{formatTime(currentSeconds)}</time>
+        </button>}
+        {postId && <button type="button" role="menuitem" onClick={() => setOpen('marks')}>
+          <BookmarkIcon />
+          <span>Marcações</span>
+          <small>{marks.length} de {maxMarks}</small>
+        </button>}
+        <a role="menuitem" href={src} download onClick={close}><DownloadIcon /><span>Baixar áudio</span></a>
+      </div>
+    </PlayerPopover>}
+    {open === 'marks' && postId && <PlayerPopover anchor={button} role="dialog" label="Marcações do áudio" className="MattermostVoiceMessages-marks" onClose={close}>
+      <VoiceMarksPanel postId={postId} marks={marks} currentSeconds={currentSeconds} onPause={onPause} onPlayFrom={onPlayFrom} />
+    </PlayerPopover>}
   </>;
 }

@@ -5,10 +5,13 @@ import VoiceQuoteBanner from './components/VoiceQuoteBanner';
 import {VoiceQuoteAttachment} from './components/VoiceQuoteLink';
 import {configureSiteURL} from './api/voiceApi';
 import {addQuoteToReply} from './quote/quoteActions';
+import {refreshMarks} from './marks/marksStore';
 import {configureMattermostStore} from './utils/MattermostStore';
 import {configurePlayedMessages} from './utils/PlayedMessages';
-import {VOICE_POST_TYPE} from './manifest';
+import {PLUGIN_ID, VOICE_POST_TYPE} from './manifest';
 import type {MattermostStore, PluginRegistry} from './types/mattermost-webapp';
+
+const marksUpdatedEvent = `custom_${PLUGIN_ID}_marks_updated`;
 
 export default class Plugin {
   private registrationIds: string[] = [];
@@ -30,10 +33,12 @@ export default class Plugin {
       registry.registerPostMessageAttachmentComponent(VoiceQuoteAttachment),
     ];
     this.postTypeRegistrationId = registry.registerPostTypeComponent(VOICE_POST_TYPE, VoiceMessagePost);
+    registry.registerWebSocketEventHandler(marksUpdatedEvent, ({data}) => { if (data?.post_id) refreshMarks(data.post_id); });
   }
 
   public uninitialize(registry?: PluginRegistry): void {
     if (!registry) return;
+    registry.unregisterWebSocketEventHandler(marksUpdatedEvent);
     this.registrationIds.forEach((id) => registry.unregisterComponent(id));
     if (this.postTypeRegistrationId) registry.unregisterPostTypeComponent(this.postTypeRegistrationId);
   }

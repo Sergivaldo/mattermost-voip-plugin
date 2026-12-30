@@ -5,7 +5,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Channel} from '@mattermost/types/channels';
 import VoiceAttachmentRecorder, {MicrophoneIcon, openVoiceRecorder} from '../../src/components/VoiceAttachmentRecorder';
 import {sendVoiceMessage} from '../../src/api/voiceApi';
-import {maxRecordingSeconds} from '../../src/components/VoiceRecorderWriter';
+import {maxRecordingSeconds} from '../../src/recording/MicrophoneRecorder';
 import {readAudioMetadata} from '../../src/utils/AudioMetadata';
 
 vi.mock('../../src/api/voiceApi', () => ({sendVoiceMessage: vi.fn()}));
@@ -32,6 +32,14 @@ class MockMediaRecorder {
   start(timeslice?: number): void {
     this.state = 'recording';
     MockMediaRecorder.timeslice = timeslice;
+  }
+
+  pause(): void {
+    this.state = 'paused';
+  }
+
+  resume(): void {
+    this.state = 'recording';
   }
 
   stop(): void {
@@ -505,5 +513,135 @@ describe('VoiceAttachmentRecorder flow', () => {
     await startFromMicrophone();
     expect(MockMediaRecorder.options).toEqual({audioBitsPerSecond: 64_000, mimeType: 'audio/mp4'});
     expect(MockMediaRecorder.stream).toBe(rawStream);
+  });
+
+  async function startWithFakeTimers(): Promise<void> {
+    vi.useFakeTimers();
+    act(() => { openVoiceRecorder({}); });
+    await act(async () => { await Promise.resolve(); });
+  }
+
+  async function advance(milliseconds: number): Promise<void> {
+    await act(async () => { await vi.advanceTimersByTimeAsync(milliseconds); });
+  }
+
+  const click = (name: string): boolean => fireEvent.click(screen.getByRole('button', {name}));
+
+  it('pauses and resumes, keeping the recorded time, the timer and the waveform', async () => {
+    const {container} = render(<ChannelComposer />);
+    await startWithFakeTimers();
+    await advance(2000);
+    const timer = container.querySelector('.MattermostVoiceMessages-timer');
+    const waveform = container.querySelector('.MattermostVoiceMessages-waveform');
+
+    click('Pausar gravação');
+    expect(MockMediaRecorder.instance.state).toBe('paused');
+    expect(container.querySelector('.MattermostVoiceMessages-recorder.is-paused')).toBeTruthy();
+    await advance(10_000);
+    expect(timer?.textContent).toBe('00:02');
+
+    click('Retomar gravação');
+    expect(MockMediaRecorder.instance.state).toBe('recording');
+    expect(container.querySelector('.MattermostVoiceMessages-recorder.is-recording')).toBeTruthy();
+    await advance(1000);
+    expect(timer?.textContent).toBe('00:03');
+    expect(container.querySelector('.MattermostVoiceMessages-timer')).toBe(timer);
+    expect(container.querySelector('.MattermostVoiceMessages-waveform')).toBe(waveform);
+  });
+
+  it('places the pause button between the waveform and the stop button', async () => {
+    const {container} = render(<ChannelComposer />);
+    await startFromMicrophone();
+    const controls = Array.from(container.querySelector('.MattermostVoiceMessages-recorderControls')?.children ?? []);
+
+    expect(controls.map((element) => element.getAttribute('aria-label') ?? element.className)).toEqual([
+      'Apagar gravação', 'MattermostVoiceMessages-recordingDot', 'MattermostVoiceMessages-timerGroup',
+      'MattermostVoiceMessages-waveform', 'Pausar gravação', 'Parar gravação',
+    ]);
+  });
+
+  it('does not count the paused time toward the maximum duration', async () => {
+    render(<ChannelComposer />);
+    await startWithFakeTimers();
+    click('Pausar gravação');
+    await advance(maxRecordingSeconds * 1000 * 2);
+    expect(screen.queryByLabelText('Prévia da mensagem de voz')).toBeNull();
+
+    click('Retomar gravação');
+    await advance((maxRecordingSeconds - 2) * 1000);
+    expect(screen.queryByLabelText('Prévia da mensagem de voz')).toBeNull();
+    await advance(2000);
+    expect(screen.getByLabelText('Prévia da mensagem de voz')).toBeTruthy();
+  });
+
+  it('moves a paused recording to the preview when stopped', async () => {
+    render(<ChannelComposer />);
+    await startFromMicrophone();
+    click('Pausar gravação');
+    click('Parar gravação');
+
+    expect(await screen.findByLabelText('Prévia da mensagem de voz')).toBeTruthy();
+    expect(stopTrack).toHaveBeenCalledOnce();
+  });
+
+  it('disables the microphone while paused and enables it again on resume', async () => {
+    const track = {enabled: true, stop: stopTrack};
+    getUserMedia.mockResolvedValueOnce({getTracks: () => [track]} as unknown as MediaStream);
+    render(<ChannelComposer />);
+    await startFromMicrophone();
+
+    click('Pausar gravação');
+    expect(track.enabled).toBe(false);
+    click('Retomar gravação');
+    expect(track.enabled).toBe(true);
+  });
+
+  it('hides the pause button when the browser cannot pause a recording', async () => {
+    Object.defineProperty(globalThis, 'MediaRecorder', {
+      configurable: true,
+      value: class extends MockMediaRecorder {
+        override pause = undefined as unknown as () => void;
+        override resume = undefined as unknown as () => void;
+      },
+    });
+    render(<ChannelComposer />);
+    await startFromMicrophone();
+
+    expect(screen.queryByRole('button', {name: 'Pausar gravação'})).toBeNull();
+    expect(screen.queryByRole('button', {name: 'Retomar gravação'})).toBeNull();
+  });
+
+  it('discards a paused recording and stops its microphone tracks', async () => {
+    const {container} = render(<ChannelComposer />);
+    await startFromMicrophone();
+    click('Pausar gravação');
+    click('Apagar gravação');
+
+    await waitFor(() => expect(container.querySelector('.MattermostVoiceMessages-composerBanner')).toBeNull());
+    expect(stopTrack).toHaveBeenCalledOnce();
+    expect(sendVoiceMessageMock).not.toHaveBeenCalled();
+  });
+
+  it('moves a paused recording to the preview when another one starts', async () => {
+    const composers = (menu: 'channel' | 'thread'): JSX.Element =>
+      <><ChannelComposer menuOpen={menu === 'channel'} /><ThreadComposer menuOpen={menu === 'thread'} /></>;
+    const {container, rerender} = render(composers('channel'));
+    await startFromMicrophone();
+    click('Pausar gravação');
+    rerender(composers('thread'));
+    act(() => { openVoiceRecorder({views: {rhs: {selectedPostId: 'root-1'}}}); });
+
+    await waitFor(() => expect(container.querySelector('#rhsContainer .is-recording')).toBeTruthy());
+    expect(container.querySelector('#post-create .is-preview audio')).toBeTruthy();
+    expect(stopTrack).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the keyboard focus on the button when pausing and resuming', async () => {
+    render(<ChannelComposer />);
+    await startFromMicrophone();
+    const button = screen.getByRole('button', {name: 'Pausar gravação'});
+    button.focus();
+    fireEvent.click(button);
+    expect(document.activeElement).toBe(screen.getByRole('button', {name: 'Retomar gravação'}));
   });
 });

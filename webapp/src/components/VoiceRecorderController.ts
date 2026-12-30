@@ -1,7 +1,7 @@
 import {sendVoiceMessage} from '../api/voiceApi';
-import VoiceRecorderWriter from './VoiceRecorderWriter';
+import MicrophoneRecorder from '../recording/MicrophoneRecorder';
 
-export type RecorderStatus = 'starting' | 'recording' | 'preview' | 'sending';
+export type RecorderStatus = 'starting' | 'recording' | 'paused' | 'preview' | 'sending';
 export interface RecorderState {
   status: RecorderStatus;
   blob: Blob | null;
@@ -10,7 +10,7 @@ export interface RecorderState {
 
 export default class VoiceRecorderController {
   private state: RecorderState = {status: 'starting', blob: null, error: null};
-  private readonly writer: VoiceRecorderWriter;
+  private readonly recorder: MicrophoneRecorder;
   private sendController: AbortController | null = null;
   private uploadedFileId: string | null = null;
   private disposed = false;
@@ -22,8 +22,9 @@ export default class VoiceRecorderController {
     private readonly onSent: () => void,
     private readonly onLevel?: (peak: number) => void,
   ) {
-    this.writer = new VoiceRecorderWriter({
+    this.recorder = new MicrophoneRecorder({
       onRecording: () => this.update({status: 'recording'}),
+      onPause: () => this.update({status: 'paused'}),
       onComplete: (blob, error) => this.update({status: 'preview', blob, error: error || null}),
       onLevel: (peak) => { if (!this.disposed) this.onLevel?.(peak); },
     });
@@ -38,11 +39,27 @@ export default class VoiceRecorderController {
   async start(): Promise<void> {
     this.uploadedFileId = null;
     this.update({status: 'starting', error: null});
-    await this.writer.start();
+    await this.recorder.start();
+  }
+
+  get elapsedSeconds(): number {
+    return this.recorder.elapsedSeconds;
+  }
+
+  get supportsPause(): boolean {
+    return this.recorder.supportsPause;
+  }
+
+  pause(): void {
+    this.recorder.pause();
+  }
+
+  resume(): void {
+    this.recorder.resume();
   }
 
   stop(): void {
-    this.writer.stop();
+    this.recorder.stop();
   }
 
   async send(): Promise<void> {
@@ -75,6 +92,6 @@ export default class VoiceRecorderController {
     this.disposed = true;
     this.sendController?.abort();
     this.sendController = null;
-    this.writer.dispose();
+    this.recorder.dispose();
   }
 }

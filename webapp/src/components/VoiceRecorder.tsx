@@ -1,9 +1,12 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import VoiceAudioPlayer from './VoiceAudioPlayer';
 import ProgressIndicator from './ProgressIndicator';
 import VoiceRecorderController, {RecorderState} from './VoiceRecorderController';
-import {maxRecordingSeconds} from './VoiceRecorderWriter';
-import {DeleteRecordingButton, CancelRecordingButton, CancelSendingButton, StopRecordingButton, SendAudioButton} from './IconButtons';
+import {maxRecordingSeconds} from '../recording/MicrophoneRecorder';
+import {
+  DeleteRecordingButton, CancelRecordingButton, CancelSendingButton, PauseRecordingButton,
+  StopRecordingButton, SendAudioButton,
+} from './IconButtons';
 import {formatTime} from '../utils/DateTimeUtils';
 
 interface Props {
@@ -15,6 +18,8 @@ interface Props {
 
 const recordingBars = 240;
 const nearLimitSeconds = 30;
+// Shorter than a second so the display does not lag after resuming in the middle of one.
+const timerRefreshMs = 200;
 
 function applyLiveLevels(container: HTMLElement | null, levels: number[]): void {
   if (!container) return;
@@ -33,13 +38,12 @@ const RecordingWaveform = React.memo(React.forwardRef<HTMLDivElement>((_, ref): 
   </div>
 )));
 
-const RecordingTimer = React.memo((): JSX.Element => {
+const RecordingTimer = React.memo(({readElapsedSeconds}: {readElapsedSeconds: () => number}): JSX.Element => {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
-    const startedAt = Date.now();
-    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    const timer = window.setInterval(() => setElapsed(Math.floor(readElapsedSeconds())), timerRefreshMs);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [readElapsedSeconds]);
   const remaining = Math.max(0, maxRecordingSeconds - elapsed);
   return <span className="MattermostVoiceMessages-timerGroup">
     <time className="MattermostVoiceMessages-timer">{formatTime(elapsed)}</time>
@@ -56,6 +60,7 @@ export default function VoiceRecorder({channelId, rootId, onCancel, onSent}: Pro
   const onSentRef = useRef(onSent);
   const [previewURL, setPreviewURL] = useState<string | null>(null);
   onSentRef.current = onSent;
+  const readElapsedSeconds = useCallback(() => controller.current?.elapsedSeconds ?? 0, []);
 
   useEffect(() => {
     hasLiveLevelsRef.current = false;
@@ -100,8 +105,10 @@ export default function VoiceRecorder({channelId, rootId, onCancel, onSent}: Pro
     return <div className="MattermostVoiceMessages-recorderControls">
       <DeleteRecordingButton onClick={onCancel} />
       <span className="MattermostVoiceMessages-recordingDot" aria-hidden="true" />
-      <RecordingTimer />
+      <RecordingTimer readElapsedSeconds={readElapsedSeconds} />
       <RecordingWaveform ref={waveformRef} />
+      {controller.current?.supportsPause && <PauseRecordingButton paused={status === 'paused'}
+        onClick={() => status === 'paused' ? controller.current?.resume() : controller.current?.pause()} />}
       <StopRecordingButton onClick={() => controller.current?.stop()} />
     </div>;
   }
@@ -132,6 +139,7 @@ export default function VoiceRecorder({channelId, rootId, onCancel, onSent}: Pro
   const statusView: Record<RecorderState['status'], () => JSX.Element | null> = {
     starting: onStarting,
     recording: onRecording,
+    paused: onRecording,
     preview: onPreview,
     sending: onSending,
   };

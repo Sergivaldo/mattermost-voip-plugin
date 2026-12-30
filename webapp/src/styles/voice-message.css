@@ -17,16 +17,21 @@
 .MattermostVoiceMessages-recorderControls {
   display: flex; align-items: center; gap: 10px; height: 36px;
 }
-.MattermostVoiceMessages-recorder .MattermostVoiceMessages-deleteButton {
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-deleteButton,
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-pauseButton {
   width: 36px; height: 36px; justify-content: center; padding: 0; border: 0;
   background: transparent; color: var(--center-channel-color, #ddd);
 }
 .MattermostVoiceMessages-deleteButton:hover { background: transparent; color: var(--error-text, #e64b4b); }
 .MattermostVoiceMessages-stopButton .icon,
+.MattermostVoiceMessages-pauseButton .icon,
 .MattermostVoiceMessages-playButton .icon,
 .MattermostVoiceMessages-deleteButton .icon { font-size: 20px; line-height: 1; }
 .MattermostVoiceMessages-sendButton .icon { font-size: 18px; line-height: 1; }
 .MattermostVoiceMessages-recordingDot { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 50%; background: #e65362; }
+.MattermostVoiceMessages-recorder.is-paused .MattermostVoiceMessages-recordingDot {
+  background: color-mix(in srgb, var(--center-channel-color, #222) 40%, transparent);
+}
 .MattermostVoiceMessages-timerGroup { display: inline-flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
 .MattermostVoiceMessages-timer { min-width: 40px; font-variant-numeric: tabular-nums; }
 .MattermostVoiceMessages-timerLimit { color: var(--error-text, #c62828); font-size: 11px; font-weight: 600; white-space: nowrap; }
@@ -39,8 +44,10 @@
   background: var(--center-channel-color, #aaa); opacity: .65;
 }
 /* Only the most recent bars fit; the older ones overflow on the left. */
-.MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform { flex: 1 1 auto; width: auto; max-width: none; justify-content: flex-end; }
-.MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform i { flex: 0 0 2px; }
+.MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform,
+.MattermostVoiceMessages-recorder.is-paused .MattermostVoiceMessages-waveform { flex: 1 1 auto; width: auto; max-width: none; justify-content: flex-end; }
+.MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform i,
+.MattermostVoiceMessages-recorder.is-paused .MattermostVoiceMessages-waveform i { flex: 0 0 2px; }
 .MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform i { animation: MattermostVoiceMessages-wave 650ms ease-in-out infinite alternate; }
 .MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform.has-live-levels i {
   animation: none; transition: height 90ms ease-out;

@@ -47,6 +47,11 @@ export const CancelRecordingButton = (props: ButtonProps): JSX.Element => <IconB
 export const CancelSendingButton = (props: ButtonProps): JSX.Element => <IconButton
   iconName="trash-can-outline" className="MattermostVoiceMessages-deleteButton" aria-label="Cancelar envio" {...props} />;
 
+// A single button for both actions, so it keeps the keyboard focus when toggled.
+export const PauseRecordingButton = ({paused, ...props}: ButtonProps & {paused: boolean}): JSX.Element => <IconButton
+  iconName={paused ? 'microphone' : 'pause'} className="MattermostVoiceMessages-pauseButton"
+  aria-label={paused ? 'Retomar gravação' : 'Pausar gravação'} {...props} />;
+
 export const StopRecordingButton = (props: ButtonProps): JSX.Element => <IconButton
   iconName="square" className="MattermostVoiceMessages-stopButton" aria-label="Parar gravação" {...props} />;
 

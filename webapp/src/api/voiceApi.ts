@@ -1,5 +1,6 @@
 import {Client4} from 'mattermost-redux/client';
 import {PLUGIN_ID} from '../manifest';
+import {toQuoteProps, VoiceQuote} from '../quote/VoiceQuote';
 import {readAudioMetadata} from '../utils/AudioMetadata';
 
 interface UploadResponse {
@@ -20,7 +21,7 @@ export function configureSiteURL(siteURL?: string): void {
   }
 }
 
-function path(urlPath: string): string {
+export function path(urlPath: string): string {
   return `${sitePath}${urlPath}`;
 }
 
@@ -31,7 +32,7 @@ function extensionForMimeType(mimeType: string): string {
   return 'webm';
 }
 
-async function responseError(response: Response): Promise<string> {
+export async function responseError(response: Response): Promise<string> {
   const text = await response.text().catch(() => '');
   try {
     const body = JSON.parse(text) as {message?: string; error?: string};
@@ -43,6 +44,7 @@ async function responseError(response: Response): Promise<string> {
 
 export interface SendVoiceMessageOptions {
   rootId?: string;
+  quote?: VoiceQuote;
   signal?: AbortSignal;
   uploadedFileId?: string;
   onUploaded?: (fileId: string) => void;
@@ -100,7 +102,10 @@ export async function sendVoiceMessage(channelId: string, audio: Blob, options?:
   try {
     createPost = await fetch(path(`/plugins/${PLUGIN_ID}/voice-posts`), Client4.getOptions({
       method: 'post', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({channel_id: channelId, root_id: options?.rootId || undefined, file_ids: [fileId], ...metadata}),
+      body: JSON.stringify({
+        channel_id: channelId, root_id: options?.rootId || undefined, file_ids: [fileId], ...metadata,
+        quote: options?.quote && toQuoteProps(options.quote),
+      }),
       signal: options?.signal,
     }));
   } catch (cause) {

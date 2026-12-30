@@ -3,9 +3,11 @@ package main
 import (
 	"bytes"
 	"encoding/json"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -26,6 +28,8 @@ type stubAPI struct {
 	kvDelete               func(key string) *model.AppError
 	createPost             func(post *model.Post) (*model.Post, *model.AppError)
 	deletedKeys            []string
+	kv                     map[string][]byte
+	events                 []*model.WebsocketBroadcast
 	warnLogs               int
 }
 
@@ -78,6 +82,7 @@ func (s *stubAPI) KVSetWithOptions(key string, value []byte, options model.Plugi
 
 func (s *stubAPI) KVDelete(key string) *model.AppError {
 	s.deletedKeys = append(s.deletedKeys, key)
+	delete(s.kv, key)
 	if s.kvDelete != nil {
 		return s.kvDelete(key)
 	}
@@ -90,6 +95,38 @@ func (s *stubAPI) CreatePost(post *model.Post) (*model.Post, *model.AppError) {
 	}
 	return post, nil
 }
+
+func (s *stubAPI) KVGet(key string) ([]byte, *model.AppError) {
+	return s.kv[key], nil
+}
+
+func (s *stubAPI) KVList(page, perPage int) ([]string, *model.AppError) {
+	keys := slices.Sorted(maps.Keys(s.kv))
+	start := min(page*perPage, len(keys))
+	return keys[start:min(start+perPage, len(keys))], nil
+}
+
+func (s *stubAPI) KVCompareAndSet(key string, oldValue, newValue []byte) (bool, *model.AppError) {
+	if !bytes.Equal(s.kv[key], oldValue) {
+		return false, nil
+	}
+	s.kv[key] = newValue
+	return true, nil
+}
+
+func (s *stubAPI) KVCompareAndDelete(key string, oldValue []byte) (bool, *model.AppError) {
+	if !bytes.Equal(s.kv[key], oldValue) {
+		return false, nil
+	}
+	delete(s.kv, key)
+	return true, nil
+}
+
+func (s *stubAPI) PublishWebSocketEvent(_ string, _ map[string]any, broadcast *model.WebsocketBroadcast) {
+	s.events = append(s.events, broadcast)
+}
+
+func (s *stubAPI) LogError(_ string, _ ...any) {}
 
 func (s *stubAPI) LogWarn(_ string, _ ...interface{}) {
 	s.warnLogs++

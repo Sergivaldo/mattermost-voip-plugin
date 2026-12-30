@@ -26,6 +26,8 @@ type createVoicePostRequest struct {
 	FileIDs   []string `json:"file_ids"`
 	Duration  float64  `json:"duration"`
 	Waveform  []int    `json:"waveform"`
+	// Quote is checked when the post is created, together with the quotes of text replies.
+	Quote *voiceQuote `json:"quote,omitempty"`
 }
 
 func (r createVoicePostRequest) validate() error {
@@ -53,10 +55,14 @@ func (r createVoicePostRequest) audio() voiceAudio {
 
 func newVoicePost(userID string, input createVoicePostRequest) *model.Post {
 	audio := input.audio()
-	return &model.Post{
+	post := &model.Post{
 		UserId: userID, ChannelId: input.ChannelID, RootId: input.RootID, Message: "", Type: voicePostType,
 		FileIds: []string{audio.FileID}, Props: audio.props(),
 	}
+	if input.Quote != nil {
+		input.Quote.addTo(post)
+	}
+	return post
 }
 
 // createVoicePost publishes the audio, or returns the post already created for it when the

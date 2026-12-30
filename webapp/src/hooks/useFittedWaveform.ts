@@ -1,8 +1,5 @@
 import {RefObject, useEffect, useState} from 'react';
 
-// Same bar width plus gap as the waveform shown while recording.
-const barPitchPx = 5;
-
 function stretchHeights(heights: number[], count: number): number[] {
   return Array.from({length: count}, (_, index) => {
     const position = index * (heights.length - 1) / (count - 1);
@@ -12,17 +9,17 @@ function stretchHeights(heights: number[], count: number): number[] {
   });
 }
 
-/** Adds or removes bars so that thin bars fill the container. Returns the heights unchanged when disabled. */
-export function useFittedWaveform(container: RefObject<HTMLElement>, heights: number[], enabled = false): number[] {
+/** Adds or removes bars so that they fill the container. The pitch is the width of a bar plus its gap. */
+export function useFittedWaveform(container: RefObject<HTMLElement>, heights: number[], barPitchPx: number): number[] {
   const [barCount, setBarCount] = useState(0);
 
   useEffect(() => {
     const element = container.current;
-    if (!enabled || !element || typeof ResizeObserver === 'undefined') return;
+    if (!element || typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(() => setBarCount(Math.floor(element.clientWidth / barPitchPx)));
     observer.observe(element);
     return () => observer.disconnect();
-  }, [enabled]);
+  }, [barPitchPx]);
 
-  return enabled && barCount > 1 && heights.length > 1 ? stretchHeights(heights, barCount) : heights;
+  return barCount > 1 && heights.length > 1 ? stretchHeights(heights, barCount) : heights;
 }

@@ -1,5 +1,6 @@
 import {Client4} from 'mattermost-redux/client';
 import {PLUGIN_ID} from '../manifest';
+import {toQuoteProps, VoiceQuote} from '../quote/VoiceQuote';
 import {readAudioMetadata} from '../utils/AudioMetadata';
 
 interface UploadResponse {
@@ -43,6 +44,7 @@ async function responseError(response: Response): Promise<string> {
 
 export interface SendVoiceMessageOptions {
   rootId?: string;
+  quote?: VoiceQuote;
   signal?: AbortSignal;
   uploadedFileId?: string;
   onUploaded?: (fileId: string) => void;
@@ -100,7 +102,10 @@ export async function sendVoiceMessage(channelId: string, audio: Blob, options?:
   try {
     createPost = await fetch(path(`/plugins/${PLUGIN_ID}/voice-posts`), Client4.getOptions({
       method: 'post', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({channel_id: channelId, root_id: options?.rootId || undefined, file_ids: [fileId], ...metadata}),
+      body: JSON.stringify({
+        channel_id: channelId, root_id: options?.rootId || undefined, file_ids: [fileId], ...metadata,
+        quote: options?.quote && toQuoteProps(options.quote),
+      }),
       signal: options?.signal,
     }));
   } catch (cause) {

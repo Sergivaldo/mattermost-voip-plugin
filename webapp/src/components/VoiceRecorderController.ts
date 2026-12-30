@@ -1,4 +1,5 @@
 import {sendVoiceMessage} from '../api/voiceApi';
+import {getPendingQuote, setPendingQuote} from '../quote/PendingQuote';
 import MicrophoneRecorder from '../recording/MicrophoneRecorder';
 
 export type RecorderStatus = 'starting' | 'recording' | 'paused' | 'preview' | 'sending';
@@ -69,15 +70,18 @@ export default class VoiceRecorderController {
     const controller = new AbortController();
     this.sendController = controller;
     this.update({status: 'sending', error: null});
+    const quote = getPendingQuote(this.rootId);
     try {
       await sendVoiceMessage(this.channelId, blob, {
         rootId: this.rootId,
+        quote: quote ?? undefined,
         signal: controller.signal,
         uploadedFileId: this.uploadedFileId ?? undefined,
         onUploaded: (fileId) => { this.uploadedFileId = fileId; },
       });
       if (this.disposed) return;
       this.uploadedFileId = null;
+      if (quote && getPendingQuote(this.rootId) === quote) setPendingQuote(null);
       this.update({blob: null});
       this.onSent();
     } catch (cause) {

@@ -380,7 +380,7 @@ describe('VoiceAttachmentRecorder flow', () => {
     const previewControls = container.querySelector('.MattermostVoiceMessages-recorderControls') as HTMLElement;
     expect(previewControls.firstElementChild?.classList.contains('MattermostVoiceMessages-deleteButton')).toBe(true);
     expect(previewControls.lastElementChild?.classList.contains('MattermostVoiceMessages-sendButton')).toBe(true);
-    expect(previewControls.querySelector('.MattermostVoiceMessages-volumeControl, .MattermostVoiceMessages-downloadButton')).toBeNull();
+    expect(previewControls.querySelector('.MattermostVoiceMessages-volumeControl, .MattermostVoiceMessages-menuButton')).toBeNull();
 
     const styles = readFileSync('src/styles/voice-message.css', 'utf8');
     expect(styles).toMatch(/\.MattermostVoiceMessages-recorderControls\s*\{[^}]*height:\s*36px/s);

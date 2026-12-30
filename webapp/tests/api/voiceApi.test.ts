@@ -79,6 +79,17 @@ describe('voiceApi', () => {
     expect(JSON.parse(fetchMock.mock.calls[1][1].body as string)).not.toHaveProperty('root_id');
   });
 
+  it('sends the quoted moment only when there is one', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ok: true} as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await sendVoiceMessage('channel-1', new Blob(['audio']), {uploadedFileId: 'file-1', rootId: 'root-1', quote: {postId: 'post-1', seconds: 12.5}});
+    await sendVoiceMessage('channel-1', new Blob(['audio']), {uploadedFileId: 'file-1', rootId: 'root-1'});
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string).quote).toEqual({voice_quote_post_id: 'post-1', voice_quote_seconds: 12.5});
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body as string)).not.toHaveProperty('quote');
+  });
+
   it('marks the channel as viewed after a channel message but not after a thread reply', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ok: true} as Response);
     vi.stubGlobal('fetch', fetchMock);

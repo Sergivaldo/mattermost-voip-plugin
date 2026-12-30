@@ -10,6 +10,8 @@ function Icon({name, className = ''}: IconProps): JSX.Element {
 }
 
 export const MicrophoneIcon = (props: {className?: string}): JSX.Element => <Icon name="microphone" {...props} />;
+export const ReplyIcon = (props: {className?: string}): JSX.Element => <Icon name="reply-outline" {...props} />;
+export const MoreIcon = (props: {className?: string}): JSX.Element => <Icon name="dots-vertical" {...props} />;
 export const DownloadIcon = (props: {className?: string}): JSX.Element => <Icon name="download-outline" {...props} />;
 
 export function VolumeIcon({level}: {level: number}): JSX.Element {

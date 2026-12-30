@@ -1,13 +1,15 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {DownloadIcon, PlayAudioButton} from './IconButtons';
+import {PlayAudioButton} from './IconButtons';
 import {formatTime} from '../utils/DateTimeUtils';
 import VoiceAudioPlayerController from './VoiceAudioPlayerController';
+import VoicePlayerMenu from './VoicePlayerMenu';
 import VoicePlayerProgressBar, {updateProgressBars} from './VoicePlayerProgressBar';
 import VoicePlayerVolumeControl from './VoicePlayerVolumeControl';
 import ProgressIndicator from './ProgressIndicator';
 import {useFittedWaveform} from '../hooks/useFittedWaveform';
 import {useVolumeGain} from '../hooks/useVolumeGain';
 import {useWaveform} from '../hooks/useWaveform';
+import {registerVoicePlayer} from '../quote/VoicePlayers';
 import {defaultVolumePercent, maxVolumePercent, playbackSpeeds, setPlaybackSpeed, setPlaybackVolume, usePlaybackPreferences} from '../utils/PlaybackPreferences';
 
 function clampVolumePercent(value: number): number {
@@ -15,19 +17,29 @@ function clampVolumePercent(value: number): number {
   return Math.max(0, Math.min(maxVolumePercent, Math.round(value)));
 }
 
+// Bar width plus gap, as in the stylesheet. The preview looks like the waveform shown while recording.
+const barPitchPx = 4;
+const recorderBarPitchPx = 5;
+
 interface Props {
   src: string;
   ariaLabel: string;
   audioBlob?: Blob;
   storedDuration?: number;
   storedWaveform?: number[];
-  /** Shows only play, progress and speed, with the waveform filling the available width. */
+  /** Shows only play, progress and speed, for the preview before sending. */
   compact?: boolean;
+  /** Lets the replies that quote this audio play it from the quoted moment. */
+  postId?: string;
+  /** Starts playing from this second as soon as the player opens. */
+  playFrom?: number;
   played?: boolean;
   onPlayed?: () => void;
+  /** Called with the current second when the person chooses to reply to it. */
+  onReply?: (seconds: number) => void;
 }
 
-export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDuration, storedWaveform, compact, played, onPlayed}: Props): JSX.Element {
+export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDuration, storedWaveform, compact, postId, playFrom, played, onPlayed, onReply}: Props): JSX.Element {
   const audio = useRef<HTMLAudioElement>(null);
   const progressBar = useRef<HTMLDivElement>(null);
   const pendingSeek = useRef<number | null>(null);
@@ -43,7 +55,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   const volumePercent = compact ? defaultVolumePercent : muted ? 0 : volume;
   const prepareVolume = useVolumeGain(audio, volumePercent);
   const heights = useWaveform({src, audioBlob, storedDuration, storedWaveform, onDurationRead: setDuration});
-  const waveformHeights = useFittedWaveform(progressBar, heights, compact);
+  const waveformHeights = useFittedWaveform(progressBar, heights, compact ? recorderBarPitchPx : barPitchPx);
 
   useEffect(() => {
     pendingSeek.current = null;
@@ -93,12 +105,18 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
     setTimeLabel((prev) => (prev === nextSecond ? prev : nextSecond));
   }
 
+  function play(): void {
+    prepareVolume();
+    void controller.current?.play();
+  }
   function togglePlayback(): void {
     if (!audio.current) return;
-    if (audio.current.paused) {
-      prepareVolume();
-      void controller.current?.play();
-    } else controller.current?.pause();
+    if (audio.current.paused) play();
+    else controller.current?.pause();
+  }
+  function startFrom(seconds: number): void {
+    seek(seconds);
+    if (audio.current?.paused) play();
   }
   function seek(seconds: number): void {
     if (!audio.current) return;
@@ -121,6 +139,24 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
     pendingSeek.current = null;
     element.currentTime = target;
   }
+  // Kept in a ref so that the registered player always uses the functions of the last render.
+  const startFromRef = useRef(startFrom);
+  startFromRef.current = startFrom;
+
+  useEffect(() => {
+    if (!postId) return;
+    return registerVoicePlayer(postId, (seconds) => startFromRef.current(seconds));
+  }, [postId]);
+
+  useEffect(() => {
+    if (playFrom !== undefined) startFromRef.current(playFrom);
+  }, [playFrom]);
+
+  function replyToCurrentMoment(): void {
+    controller.current?.pause();
+    onReply?.(pendingSeek.current ?? audio.current?.currentTime ?? 0);
+  }
+
   function changeSpeed(): void {
     setPlaybackSpeed(playbackSpeeds[(playbackSpeeds.indexOf(speed) + 1) % playbackSpeeds.length]);
   }
@@ -167,9 +203,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
       <time className="MattermostVoiceMessages-audioTime">{formatTime(timeLabel ?? duration)}</time>
       {!compact && <VoicePlayerVolumeControl volumePercent={volumePercent} onChange={changeVolume} onMutedChange={setMuted} />}
       <button className="MattermostVoiceMessages-speedButton" type="button" onClick={changeSpeed} aria-label={`Velocidade ${speed}x`}>{speed}x</button>
-      {!compact && <a className="MattermostVoiceMessages-downloadButton" href={src} download aria-label="Baixar áudio" title="Baixar áudio">
-        <DownloadIcon />
-      </a>}
+      {!compact && <VoicePlayerMenu src={src} currentSeconds={timeLabel ?? 0} onReply={onReply && replyToCurrentMoment} />}
     </div>
   );
 }

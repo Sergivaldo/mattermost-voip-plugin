@@ -31,7 +31,8 @@ describe('VoiceMessagePost', () => {
     expect(container.querySelectorAll('audio')).toHaveLength(1);
     expect(screen.getByRole('button', {name: 'Reproduzir áudio'})).toBeTruthy();
     expect(screen.getByRole('button', {name: 'Velocidade 1x'})).toBeTruthy();
-    expect(screen.getByRole('link', {name: 'Baixar áudio'}).getAttribute('href')).toBe('/api/v4/files/voice-file-1');
+    fireEvent.click(screen.getByRole('button', {name: 'Mais opções do áudio'}));
+    expect(screen.getByRole('menuitem', {name: 'Baixar áudio'}).getAttribute('href')).toBe('/api/v4/files/voice-file-1');
     expect(container.querySelector('.MattermostVoiceMessages-staticProgress')).toBeTruthy();
   });
 

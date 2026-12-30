@@ -71,7 +71,6 @@
   flex: 1 1 auto; width: auto; min-width: 0; min-height: 36px; padding: 0; background: transparent;
 }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-messageWaveform { gap: 3px; }
-.MattermostVoiceMessages-recorder .MattermostVoiceMessages-messageWaveform i:not(.MattermostVoiceMessages-staticProgress) { flex: 0 0 2px; }
 .MattermostVoiceMessages-sending { display: inline-flex; align-items: center; justify-content: center; margin-left: auto; }
 .MattermostVoiceMessages-progressIndicator {
   display: block; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--center-channel-color, #222) 20%, transparent);
@@ -88,6 +87,26 @@
 }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-retryButton:hover { background: var(--button-bg-hover, #145dbd); }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-cancelButton { background: transparent; }
+.MattermostVoiceMessages-quoteBanner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 24px 8px; padding: 4px 4px 4px 10px;
+  border-left: 3px solid var(--button-bg, #166de0); border-radius: 4px; font-size: 13px;
+  background: color-mix(in srgb, var(--button-bg, #166de0) 8%, var(--center-channel-bg, #fff)); color: var(--center-channel-color, #222);
+}
+.MattermostVoiceMessages-quoteBanner .icon-reply-outline { margin-right: 4px; color: var(--button-bg, #166de0); font-size: 16px; }
+.MattermostVoiceMessages-quoteBanner button {
+  display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0;
+  border: 0; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; font-size: 16px;
+}
+.MattermostVoiceMessages-quoteBanner button:hover { background: color-mix(in srgb, var(--center-channel-color, #222) 10%, transparent); }
+.MattermostVoiceMessages-quoteLink {
+  display: inline-flex; align-items: center; margin: 4px 0; padding: 2px 8px; border: 0; border-radius: 4px;
+  background: color-mix(in srgb, var(--center-channel-color, #222) 8%, transparent); color: var(--center-channel-color, #222);
+  font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+button.MattermostVoiceMessages-quoteLink {
+  padding-left: 2px; background: color-mix(in srgb, var(--button-bg, #166de0) 10%, transparent); color: var(--button-bg, #166de0); cursor: pointer;
+}
+button.MattermostVoiceMessages-quoteLink:hover { background: color-mix(in srgb, var(--button-bg, #166de0) 18%, transparent); }
 .MattermostVoiceMessages-post { max-width: 480px; }
 .post__body:has(.MattermostVoiceMessages-post) [data-testid='fileAttachmentList'],
 .post__body:has(.MattermostVoiceMessages-post) .post-image__columns,
@@ -107,7 +126,7 @@
 .MattermostVoiceMessages-playerError { font-size: 11px; line-height: 1.2; color: var(--error-text, #c62828); }
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton,
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton,
-.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-downloadButton {
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-menuButton {
   display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center;
   min-height: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; text-decoration: none;
 }
@@ -186,6 +205,7 @@
   flex: 1 1 auto; width: auto; max-width: none; height: 32px; justify-content: flex-start; gap: 2px;
   cursor: pointer; touch-action: none; user-select: none;
 }
+.MattermostVoiceMessages-messageWaveform i:not(.MattermostVoiceMessages-staticProgress) { flex: 0 0 2px; }
 .MattermostVoiceMessages-messageWaveform i {
   background: linear-gradient(to right, var(--button-bg, #166de0) 0 var(--bar-progress), var(--center-channel-color, #aaa) var(--bar-progress) 100%);
 }
@@ -193,12 +213,32 @@
   flex: 1 1 100%; max-width: none; height: 3px; border-radius: 0; opacity: .85; animation: none;
 }
 .MattermostVoiceMessages-audioTime { flex: 0 0 auto; font-size: 11px; font-variant-numeric: tabular-nums; }
-.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-downloadButton {
-  width: 24px; height: 28px; border-radius: 4px; font-size: 16px;
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-menuButton {
+  width: 24px; height: 28px; padding: 0; border-radius: 4px; font-size: 18px;
 }
-.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-downloadButton:hover {
-  border: 0; background: transparent; box-shadow: none; text-decoration: none;
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-menuButton:hover,
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-menuButton[aria-expanded='true'] {
+  background: color-mix(in srgb, var(--center-channel-color, #222) 10%, transparent);
 }
+.MattermostVoiceMessages-menu {
+  position: fixed; z-index: 1000; min-width: 240px; box-sizing: border-box; padding: 8px 0;
+  border: 1px solid color-mix(in srgb, var(--center-channel-color, #222) 16%, transparent); border-radius: 4px;
+  background: var(--center-channel-bg, #fff); color: var(--center-channel-color, #222); box-shadow: 0 8px 24px rgba(0, 0, 0, .12);
+}
+.MattermostVoiceMessages-menu [role='menuitem'] {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; box-sizing: border-box; padding: 6px 16px;
+  border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; font-size: 14px; text-align: left; text-decoration: none;
+}
+.MattermostVoiceMessages-menu [role='menuitem']:hover:not(:disabled),
+.MattermostVoiceMessages-menu [role='menuitem']:focus-visible {
+  outline: none; background: color-mix(in srgb, var(--center-channel-color, #222) 8%, transparent); color: inherit;
+}
+.MattermostVoiceMessages-menu [role='menuitem']:focus { color: inherit; text-decoration: none; }
+.MattermostVoiceMessages-menu [role='menuitem']:disabled { cursor: default; opacity: .56; }
+.MattermostVoiceMessages-menu .icon { width: 18px; font-size: 18px; line-height: 1; opacity: .64; }
+.MattermostVoiceMessages-menu span { flex: 1; }
+.MattermostVoiceMessages-menu small { display: block; font-size: 12px; }
+.MattermostVoiceMessages-menu time { color: var(--button-bg, #166de0); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .MattermostVoiceMessages-uploadMethodIcon {
   display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;
   margin: 0; vertical-align: middle; font-size: 18px; line-height: 1;

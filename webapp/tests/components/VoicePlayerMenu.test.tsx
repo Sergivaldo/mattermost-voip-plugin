@@ -27,6 +27,16 @@ describe('VoicePlayerMenu', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
+  it('keeps the description before and after the audio has started', () => {
+    const {rerender} = render(<VoicePlayerMenu src="/file" currentSeconds={0} onReply={vi.fn()} />);
+    openMenu();
+    expect(screen.getByText('Pause no trecho que quer responder')).toBeTruthy();
+    expect(screen.getByText('00:00').hidden).toBe(true);
+    rerender(<VoicePlayerMenu src="/file" currentSeconds={42} onReply={vi.fn()} />);
+    expect(screen.getByText('Pause no trecho que quer responder')).toBeTruthy();
+    expect(screen.getByText('00:42').hidden).toBe(false);
+  });
+
   it('only downloads where the audio cannot be replied to', () => {
     render(<VoicePlayerMenu src="/file" currentSeconds={42} />);
     openMenu();

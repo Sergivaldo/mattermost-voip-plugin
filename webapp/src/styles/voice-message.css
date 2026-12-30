@@ -237,7 +237,8 @@ button.MattermostVoiceMessages-quoteLink:hover { background: color-mix(in srgb, 
 .MattermostVoiceMessages-menu [role='menuitem']:disabled { cursor: default; opacity: .56; }
 .MattermostVoiceMessages-menu .icon { width: 18px; font-size: 18px; line-height: 1; opacity: .64; }
 .MattermostVoiceMessages-menu span { flex: 1; }
-.MattermostVoiceMessages-menu small { display: block; font-size: 12px; }
+.MattermostVoiceMessages-menu small { display: block; font-size: 12px; opacity: .75; }
+.MattermostVoiceMessages-menu time[hidden] { display: inline; visibility: hidden; }
 .MattermostVoiceMessages-menu time { color: var(--button-bg, #166de0); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .MattermostVoiceMessages-uploadMethodIcon {
   display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px;

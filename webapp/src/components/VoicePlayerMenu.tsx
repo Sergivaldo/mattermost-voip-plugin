@@ -74,8 +74,9 @@ export default function VoicePlayerMenu({src, currentSeconds, onReply}: Props): 
     {open && createPortal(<div ref={menu} className="MattermostVoiceMessages-menu" role="menu" aria-label="Opções do áudio" onKeyDown={handleKeyDown}>
       {onReply && <button type="button" role="menuitem" disabled={!canReply} onClick={() => { setOpen(false); onReply(); }}>
         <ReplyIcon />
-        <span>Responder trecho do áudio{!canReply && <small>Pause no trecho que quer responder</small>}</span>
-        {canReply && <time>{formatTime(currentSeconds)}</time>}
+        <span>Responder trecho do áudio<small>Pause no trecho que quer responder</small></span>
+        {/* Always takes its space, so that the menu keeps the same size. */}
+        <time hidden={!canReply}>{formatTime(currentSeconds)}</time>
       </button>}
       <a role="menuitem" href={src} download onClick={close}><DownloadIcon /><span>Baixar áudio</span></a>
     </div>, document.body)}

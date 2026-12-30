@@ -8,6 +8,7 @@ import {formatTime} from '../utils/DateTimeUtils';
 
 interface Props {
   channelId: string;
+  rootId: string;
   onCancel: () => void;
   onSent: () => void;
 }
@@ -46,7 +47,7 @@ const RecordingTimer = React.memo((): JSX.Element => {
   </span>;
 });
 
-export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX.Element {
+export default function VoiceRecorder({channelId, rootId, onCancel, onSent}: Props): JSX.Element {
   const [state, setState] = useState<RecorderState>({status: 'starting', blob: null, error: null});
   const controller = useRef<VoiceRecorderController | null>(null);
   const waveformRef = useRef<HTMLDivElement>(null);
@@ -61,6 +62,7 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
     liveLevelsRef.current = Array(recordingBars).fill(4);
     const instance = new VoiceRecorderController(
       channelId,
+      rootId,
       setState,
       () => onSentRef.current(),
       (peak) => {
@@ -77,7 +79,7 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
       instance.dispose();
       controller.current = null;
     };
-  }, [channelId]);
+  }, [channelId, rootId]);
 
   useEffect(() => {
     if (state.status === 'recording' && hasLiveLevelsRef.current) {

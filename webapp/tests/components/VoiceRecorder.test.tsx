@@ -3,7 +3,7 @@ import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library
 import {readFileSync} from 'node:fs';
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import type {Channel} from '@mattermost/types/channels';
-import VoiceAttachmentRecorder, {openVoiceRecorder} from '../../src/components/VoiceAttachmentRecorder';
+import VoiceAttachmentRecorder, {MicrophoneIcon, openVoiceRecorder} from '../../src/components/VoiceAttachmentRecorder';
 import {sendVoiceMessage} from '../../src/api/voiceApi';
 import {maxRecordingSeconds} from '../../src/components/VoiceRecorderWriter';
 import {readAudioMetadata} from '../../src/utils/AudioMetadata';
@@ -57,8 +57,27 @@ function setupMedia(): {getUserMedia: ReturnType<typeof vi.fn>; stopTrack: Retur
   return {getUserMedia, stopTrack};
 }
 
+const channel = {id: 'channel-1'} as Channel;
+
+// Same structure as Mattermost: the icon is mounted only while the upload menu of the composer is open.
+function ChannelComposer({channelId = 'channel-1', menuOpen = true}: {channelId?: string; menuOpen?: boolean}): JSX.Element {
+  return <div id="post-create" className="post-create__container">
+    <VoiceAttachmentRecorder channel={{id: channelId} as Channel} />
+    {menuOpen && <MicrophoneIcon />}
+  </div>;
+}
+
+function ThreadComposer({menuOpen = true}: {menuOpen?: boolean}): JSX.Element {
+  return <div id="rhsContainer">
+    <div className="post-create__container">
+      <VoiceAttachmentRecorder channel={channel} />
+      {menuOpen && <MicrophoneIcon />}
+    </div>
+  </div>;
+}
+
 async function startFromMicrophone(): Promise<void> {
-  act(() => { openVoiceRecorder('channel-1'); });
+  act(() => { openVoiceRecorder({}); });
   await screen.findByRole('button', {name: 'Parar gravação'});
 }
 
@@ -81,8 +100,8 @@ describe('VoiceAttachmentRecorder flow', () => {
 
   it('starts recording immediately after opening the recorder and advances the timer', async () => {
     vi.useFakeTimers();
-    render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
-    act(() => { openVoiceRecorder('channel-1'); });
+    render(<ChannelComposer />);
+    act(() => { openVoiceRecorder({}); });
 
     await act(async () => { await Promise.resolve(); });
     expect(getUserMedia).toHaveBeenCalledWith({
@@ -97,18 +116,100 @@ describe('VoiceAttachmentRecorder flow', () => {
     expect(screen.getByText('00:01')).toBeTruthy();
   });
 
-  it('ignores open requests for other channels', () => {
-    const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
-    act(() => { openVoiceRecorder('channel-2'); });
+  it('opens only the recorder of the clicked thread and sends the audio as a reply', async () => {
+    const {container} = render(<><ChannelComposer menuOpen={false} /><ThreadComposer /></>);
+    act(() => { openVoiceRecorder({views: {rhs: {selectedPostId: 'root-1'}}}); });
+    await screen.findByRole('button', {name: 'Parar gravação'});
 
-    expect(container.querySelector('.MattermostVoiceMessages-composerBanner')).toBeNull();
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(container.querySelector('#post-create .MattermostVoiceMessages-recorder')).toBeNull();
+    expect(container.querySelector('#rhsContainer .MattermostVoiceMessages-recorder')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
+    fireEvent.click(await screen.findByRole('button', {name: 'Enviar áudio'}));
+    await waitFor(() => expect(sendVoiceMessageMock).toHaveBeenCalledWith(
+      'channel-1', expect.any(Blob), expect.objectContaining({rootId: 'root-1'}),
+    ));
+    await waitFor(() => expect(container.querySelector('.MattermostVoiceMessages-recorder')).toBeNull());
+  });
+
+  it('does not record when the composer cannot be identified', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const {container} = render(<div className="post-create__container">
+      <MicrophoneIcon />
+      <VoiceAttachmentRecorder channel={channel} />
+    </div>);
+    act(() => { openVoiceRecorder({}); });
+
+    expect(warn).toHaveBeenCalledOnce();
+    expect(container.querySelector('.MattermostVoiceMessages-recorder')).toBeNull();
     expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it('keeps the newly opened menu when the previous one unmounts later', async () => {
+    const menus = (channelMenu: boolean): JSX.Element => <><ChannelComposer menuOpen={channelMenu} /><ThreadComposer /></>;
+    const {container, rerender} = render(menus(true));
+    rerender(menus(false));
+    act(() => { openVoiceRecorder({views: {rhs: {selectedPostId: 'root-1'}}}); });
+    await screen.findByRole('button', {name: 'Parar gravação'});
+
+    expect(container.querySelector('#rhsContainer .MattermostVoiceMessages-recorder')).toBeTruthy();
+  });
+
+  it('moves the current recording to the preview when another one starts', async () => {
+    const composers = (menu: 'channel' | 'thread'): JSX.Element =>
+      <><ChannelComposer menuOpen={menu === 'channel'} /><ThreadComposer menuOpen={menu === 'thread'} /></>;
+    const {container, rerender} = render(composers('channel'));
+    await startFromMicrophone();
+    rerender(composers('thread'));
+    act(() => { openVoiceRecorder({views: {rhs: {selectedPostId: 'root-1'}}}); });
+
+    await waitFor(() => expect(container.querySelector('#rhsContainer .is-recording')).toBeTruthy());
+    expect(container.querySelector('#post-create .is-preview audio')).toBeTruthy();
+    expect(stopTrack).toHaveBeenCalledOnce();
+  });
+
+  it('cancels a recording still waiting for the microphone when another one starts', async () => {
+    let grantFirst: ((stream: MediaStream) => void) | undefined;
+    const stopFirstTrack = vi.fn();
+    getUserMedia.mockReturnValueOnce(new Promise<MediaStream>((resolve) => { grantFirst = resolve; }));
+    const composers = (menu: 'channel' | 'thread'): JSX.Element =>
+      <><ChannelComposer menuOpen={menu === 'channel'} /><ThreadComposer menuOpen={menu === 'thread'} /></>;
+    const {container, rerender} = render(composers('channel'));
+    act(() => { openVoiceRecorder({}); });
+    rerender(composers('thread'));
+    act(() => { openVoiceRecorder({views: {rhs: {selectedPostId: 'root-1'}}}); });
+    await screen.findByRole('button', {name: 'Parar gravação'});
+    await act(async () => { grantFirst?.({getTracks: () => [{stop: stopFirstTrack}]} as unknown as MediaStream); });
+
+    expect(stopFirstTrack).toHaveBeenCalledOnce();
+    expect(container.querySelector('#post-create [role="alert"]')?.textContent).toContain('outra foi iniciada');
+    expect(container.querySelector('#rhsContainer .is-recording')).toBeTruthy();
+  });
+
+  it('does not restart when the recorder is already open', async () => {
+    render(<ChannelComposer />);
+    await startFromMicrophone();
+    await startFromMicrophone();
+
+    expect(getUserMedia).toHaveBeenCalledOnce();
+    expect(stopTrack).not.toHaveBeenCalled();
+  });
+
+  it('discards the recording without starting another when the channel changes', async () => {
+    const {container, rerender} = render(<ChannelComposer />);
+    await startFromMicrophone();
+    rerender(<ChannelComposer channelId="channel-2" />);
+
+    await waitFor(() => expect(container.querySelector('.MattermostVoiceMessages-recorder')).toBeNull());
+    expect(stopTrack).toHaveBeenCalledOnce();
+    expect(getUserMedia).toHaveBeenCalledOnce();
   });
 
   it('stops recording automatically at the maximum duration', async () => {
     vi.useFakeTimers();
-    render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
-    act(() => { openVoiceRecorder('channel-1'); });
+    render(<ChannelComposer />);
+    act(() => { openVoiceRecorder({}); });
     await act(async () => { await Promise.resolve(); });
 
     vi.setSystemTime(Date.now() + maxRecordingSeconds * 1000);
@@ -120,8 +221,8 @@ describe('VoiceAttachmentRecorder flow', () => {
 
   it('shows a circular progress indicator while waiting for microphone access', async () => {
     getUserMedia.mockReturnValue(new Promise(() => undefined));
-    const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
-    act(() => { openVoiceRecorder('channel-1'); });
+    const {container} = render(<ChannelComposer />);
+    act(() => { openVoiceRecorder({}); });
 
     const status = await screen.findByRole('status', {name: 'Aguardando o microfone'});
     expect(status.querySelector('.MattermostVoiceMessages-progressIndicator')).toBeTruthy();
@@ -130,7 +231,7 @@ describe('VoiceAttachmentRecorder flow', () => {
   });
 
   it('shows an audio preview after stop and sends it when requested', async () => {
-    const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    const {container} = render(<ChannelComposer />);
     await startFromMicrophone();
     fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
 
@@ -151,7 +252,7 @@ describe('VoiceAttachmentRecorder flow', () => {
   it('shows a circular progress indicator while the audio is being sent', async () => {
     let finishSend: (() => void) | undefined;
     sendVoiceMessageMock.mockImplementation(() => new Promise<void>((resolve) => { finishSend = resolve; }));
-    const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    const {container} = render(<ChannelComposer />);
     await startFromMicrophone();
     fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
     await screen.findByLabelText('Prévia da mensagem de voz');
@@ -171,7 +272,7 @@ describe('VoiceAttachmentRecorder flow', () => {
       capturedSignal = options?.signal;
       return new Promise<void>(() => undefined);
     });
-    const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    const {container} = render(<ChannelComposer />);
     await startFromMicrophone();
     fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
     await screen.findByLabelText('Prévia da mensagem de voz');
@@ -186,7 +287,7 @@ describe('VoiceAttachmentRecorder flow', () => {
   });
 
   it('discards a recording and stops its microphone tracks', async () => {
-    const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    const {container} = render(<ChannelComposer />);
     await startFromMicrophone();
     fireEvent.click(screen.getByRole('button', {name: 'Apagar gravação'}));
 
@@ -197,7 +298,7 @@ describe('VoiceAttachmentRecorder flow', () => {
 
   it('shows an error when stopping yields no audio data', async () => {
     MockMediaRecorder.emitAudio = false;
-    render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    render(<ChannelComposer />);
     await startFromMicrophone();
     fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
 
@@ -208,7 +309,7 @@ describe('VoiceAttachmentRecorder flow', () => {
 
   it('keeps the preview available and reports a failed upload', async () => {
     sendVoiceMessageMock.mockRejectedValueOnce(new Error('Falha de rede'));
-    render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    render(<ChannelComposer />);
     await startFromMicrophone();
     fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
     await screen.findByLabelText('Prévia da mensagem de voz');
@@ -229,7 +330,7 @@ describe('VoiceAttachmentRecorder flow', () => {
       options?.onUploaded?.('uploaded-file-123');
       throw new Error('O áudio foi enviado, mas a mensagem não foi criada.');
     });
-    const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    const {container} = render(<ChannelComposer />);
     await startFromMicrophone();
     fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
     await screen.findByLabelText('Prévia da mensagem de voz');
@@ -244,8 +345,8 @@ describe('VoiceAttachmentRecorder flow', () => {
 
   it('reports a microphone permission error with a retry action', async () => {
     getUserMedia.mockRejectedValueOnce(new DOMException('Permission denied', 'NotAllowedError'));
-    render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
-    act(() => { openVoiceRecorder('channel-1'); });
+    render(<ChannelComposer />);
+    act(() => { openVoiceRecorder({}); });
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('O acesso ao microfone foi bloqueado');
@@ -257,7 +358,7 @@ describe('VoiceAttachmentRecorder flow', () => {
   });
 
   it('keeps recorder controls grouped and the recording and preview rows the same height', async () => {
-    const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    const {container} = render(<ChannelComposer />);
     await startFromMicrophone();
     const controls = container.querySelector('.MattermostVoiceMessages-recorderControls') as HTMLElement;
     expect(controls.querySelector('.MattermostVoiceMessages-deleteButton')).toBeTruthy();
@@ -291,7 +392,7 @@ describe('VoiceAttachmentRecorder flow', () => {
       close = close;
     });
 
-    render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    render(<ChannelComposer />);
     await startFromMicrophone();
     fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
     await screen.findByLabelText('Prévia da mensagem de voz');
@@ -325,8 +426,8 @@ describe('VoiceAttachmentRecorder flow', () => {
       close = vi.fn(async () => undefined);
     });
 
-    const {container} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
-    act(() => { openVoiceRecorder('channel-1'); });
+    const {container} = render(<ChannelComposer />);
+    act(() => { openVoiceRecorder({}); });
     await act(async () => { await Promise.resolve(); });
 
     const limit = container.querySelector('.MattermostVoiceMessages-timerLimit') as HTMLElement;
@@ -350,7 +451,7 @@ describe('VoiceAttachmentRecorder flow', () => {
       .mockRejectedValueOnce(new DOMException('Unsupported constraint', 'OverconstrainedError'))
       .mockResolvedValueOnce(rawStream);
 
-    render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    render(<ChannelComposer />);
     await startFromMicrophone();
 
     expect(getUserMedia).toHaveBeenNthCalledWith(1, {
@@ -385,7 +486,7 @@ describe('VoiceAttachmentRecorder flow', () => {
       close = vi.fn(async () => undefined);
     });
 
-    const {unmount} = render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    const {unmount} = render(<ChannelComposer />);
     await startFromMicrophone();
 
     expect(MockMediaRecorder.options).toEqual({audioBitsPerSecond: 64_000, mimeType: 'audio/mp4'});
@@ -401,7 +502,7 @@ describe('VoiceAttachmentRecorder flow', () => {
     const rawStream = {getTracks: () => [{stop: stopTrack}]} as unknown as MediaStream;
     getUserMedia.mockResolvedValueOnce(rawStream);
 
-    render(<VoiceAttachmentRecorder channel={{id: 'channel-1'} as Channel} />);
+    render(<ChannelComposer />);
     await startFromMicrophone();
     expect(MockMediaRecorder.options).toEqual({audioBitsPerSecond: 64_000, mimeType: 'audio/mp4'});
     expect(MockMediaRecorder.stream).toBe(rawStream);

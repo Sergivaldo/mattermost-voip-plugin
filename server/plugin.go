@@ -23,21 +23,54 @@ type Plugin struct {
 
 type createVoicePostRequest struct {
 	ChannelID string   `json:"channel_id"`
+	RootID    string   `json:"root_id,omitempty"`
 	FileIDs   []string `json:"file_ids"`
 	Duration  float64  `json:"duration"`
 	Waveform  []int    `json:"waveform"`
 }
 
-func newVoicePost(userID, channelID, fileID string, duration float64, waveform []int) *model.Post {
-	props := map[string]interface{}{"voice_file_id": fileID}
-	if duration > 0 {
-		props["voice_duration"] = duration
+func (r createVoicePostRequest) validate() error {
+	if r.ChannelID == "" || len(r.FileIDs) != 1 || r.FileIDs[0] == "" {
+		return errors.New("channel_id and exactly one file_id are required")
 	}
-	if len(waveform) == 48 {
-		props["voice_waveform"] = waveform
+	errInvalidMetadata := errors.New("invalid audio metadata")
+	if r.Duration < 0 || r.Duration > 24*60*60 {
+		return errInvalidMetadata
+	}
+	if len(r.Waveform) != 0 && len(r.Waveform) != 48 {
+		return errInvalidMetadata
+	}
+	for _, value := range r.Waveform {
+		if value < 0 || value > 255 {
+			return errInvalidMetadata
+		}
+	}
+	return nil
+}
+
+func (r createVoicePostRequest) validateRoot(api plugin.API) error {
+	if r.RootID == "" {
+		return nil
+	}
+	// GetPost does not return deleted posts.
+	root, appErr := api.GetPost(r.RootID)
+	if appErr != nil || root == nil || root.ChannelId != r.ChannelID || root.RootId != "" {
+		return errors.New("root_id must be a thread root in the same channel")
+	}
+	return nil
+}
+
+func newVoicePost(userID string, input createVoicePostRequest) *model.Post {
+	fileID := input.FileIDs[0]
+	props := map[string]interface{}{"voice_file_id": fileID}
+	if input.Duration > 0 {
+		props["voice_duration"] = input.Duration
+	}
+	if len(input.Waveform) == 48 {
+		props["voice_waveform"] = input.Waveform
 	}
 	return &model.Post{
-		UserId: userID, ChannelId: channelID, Message: "", Type: voicePostType,
+		UserId: userID, ChannelId: input.ChannelID, RootId: input.RootID, Message: "", Type: voicePostType,
 		FileIds: []string{fileID}, Props: props,
 	}
 }
@@ -77,21 +110,6 @@ func isSupportedVoiceFile(fileInfo *model.FileInfo) bool {
 	return mimeType == "video/webm" && strings.EqualFold(fileInfo.Extension, "webm")
 }
 
-func hasValidAudioMetadata(input createVoicePostRequest) bool {
-	if input.Duration < 0 || input.Duration > 24*60*60 {
-		return false
-	}
-	if len(input.Waveform) != 0 && len(input.Waveform) != 48 {
-		return false
-	}
-	for _, value := range input.Waveform {
-		if value < 0 || value > 255 {
-			return false
-		}
-	}
-	return true
-}
-
 func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path != "/voice-posts" {
 		http.NotFound(w, r)
@@ -118,16 +136,16 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
-	if input.ChannelID == "" || len(input.FileIDs) != 1 || input.FileIDs[0] == "" {
-		http.Error(w, "channel_id and exactly one file_id are required", http.StatusBadRequest)
-		return
-	}
-	if !hasValidAudioMetadata(input) {
-		http.Error(w, "invalid audio metadata", http.StatusBadRequest)
+	if err := input.validate(); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 	if !p.API.HasPermissionToChannel(userID, input.ChannelID, model.PermissionCreatePost) {
 		http.Error(w, "user does not have permission to post in this channel", http.StatusForbidden)
+		return
+	}
+	if err := input.validateRoot(p.API); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -156,7 +174,7 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	post, appErr := p.API.CreatePost(newVoicePost(userID, input.ChannelID, input.FileIDs[0], input.Duration, input.Waveform))
+	post, appErr := p.API.CreatePost(newVoicePost(userID, input))
 	if appErr != nil {
 		if delErr := p.API.KVDelete(lockKey); delErr != nil {
 			p.API.LogWarn("failed to release voice file lock after post creation error", "error", delErr.Error())

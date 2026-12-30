@@ -17,6 +17,7 @@ export default class VoiceRecorderController {
 
   constructor(
     private readonly channelId: string,
+    private readonly rootId: string,
     private readonly onChange: (state: RecorderState) => void,
     private readonly onSent: () => void,
     private readonly onLevel?: (peak: number) => void,
@@ -53,6 +54,7 @@ export default class VoiceRecorderController {
     this.update({status: 'sending', error: null});
     try {
       await sendVoiceMessage(this.channelId, blob, {
+        rootId: this.rootId,
         signal: controller.signal,
         uploadedFileId: this.uploadedFileId ?? undefined,
         onUploaded: (fileId) => { this.uploadedFileId = fileId; },

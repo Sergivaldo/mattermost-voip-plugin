@@ -16,10 +16,7 @@ export default class Plugin {
     this.composerRegistrationId = registry.registerChannelComposerBannerComponent(VoiceAttachmentRecorder);
     this.uploadMethodRegistrationId = registry.registerFileUploadMethod(
       React.createElement(MicrophoneIcon),
-      () => {
-        const channelId = store.getState().entities?.channels?.currentChannelId;
-        if (channelId) openVoiceRecorder(channelId);
-      },
+      () => openVoiceRecorder(store.getState()),
       'Mensagem de voz',
     );
     this.postTypeRegistrationId = registry.registerPostTypeComponent(VOICE_POST_TYPE, VoiceMessagePost);

@@ -16,6 +16,7 @@ import (
 type stubAPI struct {
 	plugin.API
 	hasPermissionToChannel func(userID, channelID string, permission *model.Permission) bool
+	getPost                func(postID string) (*model.Post, *model.AppError)
 	getFileInfo            func(fileID string) (*model.FileInfo, *model.AppError)
 	kvCompareAndSet        func(key string, oldValue, newValue []byte) (bool, *model.AppError)
 	kvDelete               func(key string) *model.AppError
@@ -29,6 +30,13 @@ func (s *stubAPI) HasPermissionToChannel(userID, channelID string, permission *m
 		return s.hasPermissionToChannel(userID, channelID, permission)
 	}
 	return true
+}
+
+func (s *stubAPI) GetPost(postID string) (*model.Post, *model.AppError) {
+	if s.getPost != nil {
+		return s.getPost(postID)
+	}
+	return nil, nil
 }
 
 func (s *stubAPI) GetFileInfo(fileID string) (*model.FileInfo, *model.AppError) {
@@ -65,7 +73,9 @@ func (s *stubAPI) LogWarn(_ string, _ ...interface{}) {
 }
 
 func TestNewVoicePostIncludesFileIDAttachment(t *testing.T) {
-	post := newVoicePost("user-1", "channel-1", "file-1", 12.8, []int{0, 99})
+	post := newVoicePost("user-1", createVoicePostRequest{
+		ChannelID: "channel-1", RootID: "root-1", FileIDs: []string{"file-1"}, Duration: 12.8, Waveform: []int{0, 99},
+	})
 
 	if post.Type != voicePostType {
 		t.Fatalf("post type = %q, want %q", post.Type, voicePostType)
@@ -78,6 +88,9 @@ func TestNewVoicePostIncludesFileIDAttachment(t *testing.T) {
 	}
 	if post.ChannelId != "channel-1" || post.UserId != "user-1" {
 		t.Fatalf("post identity = user %q, channel %q, want user-1/channel-1", post.UserId, post.ChannelId)
+	}
+	if post.RootId != "root-1" {
+		t.Fatalf("post root = %q, want root-1", post.RootId)
 	}
 }
 
@@ -389,6 +402,91 @@ func TestServeHTTPSuccess(t *testing.T) {
 
 		if rec.Code != http.StatusCreated {
 			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		}
+	})
+}
+
+func TestServeHTTPThreadRoot(t *testing.T) {
+	audioFile := func(string) (*model.FileInfo, *model.AppError) {
+		return &model.FileInfo{Id: "file-1", CreatorId: "user-1", ChannelId: "channel-1", MimeType: "audio/ogg"}, nil
+	}
+
+	invalidRoots := []struct {
+		name   string
+		root   *model.Post
+		appErr *model.AppError
+	}{
+		{name: "missing or deleted", appErr: model.NewAppError("GetPost", "not_found", nil, "", http.StatusNotFound)},
+		{name: "from another channel", root: &model.Post{Id: "root-1", ChannelId: "other-channel"}},
+		{name: "itself a reply", root: &model.Post{Id: "root-1", ChannelId: "channel-1", RootId: "other-root"}},
+	}
+	for _, tc := range invalidRoots {
+		t.Run("rejects root "+tc.name, func(t *testing.T) {
+			p := newTestPlugin(&stubAPI{
+				getPost:     func(string) (*model.Post, *model.AppError) { return tc.root, tc.appErr },
+				getFileInfo: audioFile,
+				kvCompareAndSet: func(string, []byte, []byte) (bool, *model.AppError) {
+					t.Fatal("file must not be locked for an invalid root")
+					return false, nil
+				},
+				createPost: func(*model.Post) (*model.Post, *model.AppError) {
+					t.Fatal("post must not be created for an invalid root")
+					return nil, nil
+				},
+			})
+
+			rec := httptest.NewRecorder()
+			p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", `{"channel_id":"channel-1","root_id":"root-1","file_ids":["file-1"]}`, true))
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want %d (body: %s)", rec.Code, http.StatusBadRequest, rec.Body.String())
+			}
+		})
+	}
+
+	t.Run("creates a reply when root is valid", func(t *testing.T) {
+		var savedPost *model.Post
+		p := newTestPlugin(&stubAPI{
+			getPost: func(postID string) (*model.Post, *model.AppError) {
+				return &model.Post{Id: postID, ChannelId: "channel-1"}, nil
+			},
+			getFileInfo: audioFile,
+			createPost: func(post *model.Post) (*model.Post, *model.AppError) {
+				savedPost = post
+				return post, nil
+			},
+		})
+
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", `{"channel_id":"channel-1","root_id":"root-1","file_ids":["file-1"]}`, true))
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		}
+		if savedPost == nil || savedPost.RootId != "root-1" {
+			t.Fatalf("unexpected saved post: %+v", savedPost)
+		}
+	})
+
+	t.Run("creates a channel post without looking up a root", func(t *testing.T) {
+		var savedPost *model.Post
+		p := newTestPlugin(&stubAPI{
+			getPost: func(string) (*model.Post, *model.AppError) {
+				t.Fatal("root must not be looked up for a channel post")
+				return nil, nil
+			},
+			getFileInfo: audioFile,
+			createPost: func(post *model.Post) (*model.Post, *model.AppError) {
+				savedPost = post
+				return post, nil
+			},
+		})
+
+		rec := httptest.NewRecorder()
+		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", `{"channel_id":"channel-1","file_ids":["file-1"]}`, true))
+		if rec.Code != http.StatusCreated {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
+		}
+		if savedPost == nil || savedPost.RootId != "" {
+			t.Fatalf("unexpected saved post: %+v", savedPost)
 		}
 	})
 }

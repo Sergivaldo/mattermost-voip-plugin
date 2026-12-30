@@ -50,6 +50,8 @@ function microphoneError(cause: unknown): string {
 }
 
 export default class VoiceRecorderWriter {
+  private static active: VoiceRecorderWriter | null = null;
+
   private recorder: MediaRecorder | null = null;
   private stream: MediaStream | null = null;
   private processedStream: MediaStream | null = null;
@@ -73,12 +75,15 @@ export default class VoiceRecorderWriter {
       return;
     }
 
+    VoiceRecorderWriter.active?.stop();
+    VoiceRecorderWriter.active = this;
     this.createMeterContext();
     try {
       const stream = await openMicrophoneStream();
-      if (this.disposed) {
+      if (this.disposed || VoiceRecorderWriter.active !== this) {
         stream.getTracks().forEach((track) => track.stop());
         this.stopStream();
+        this.complete(null, 'A gravação foi cancelada porque outra foi iniciada.');
         return;
       }
       this.stream = stream;
@@ -223,6 +228,7 @@ export default class VoiceRecorderWriter {
 
   dispose(): void {
     this.disposed = true;
+    if (VoiceRecorderWriter.active === this) VoiceRecorderWriter.active = null;
     if (this.timer !== null) window.clearInterval(this.timer);
     this.timer = null;
     if (this.recorder && this.recorder.state !== 'inactive') {

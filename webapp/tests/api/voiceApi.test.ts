@@ -67,4 +67,15 @@ describe('voiceApi', () => {
     expect(fetchMock.mock.calls[2][0]).toBe('/plugins/junior.sergivaldo.mattermost-voice-messages/voice-posts');
     expect(JSON.parse(fetchMock.mock.calls[2][1].body as string).file_ids).toEqual(['uploaded-file-1']);
   });
+
+  it('sends root_id only for thread replies', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ok: true} as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await sendVoiceMessage('channel-1', new Blob(['audio']), {uploadedFileId: 'file-1', rootId: 'root-1'});
+    await sendVoiceMessage('channel-1', new Blob(['audio']), {uploadedFileId: 'file-1', rootId: ''});
+
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string).root_id).toBe('root-1');
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body as string)).not.toHaveProperty('root_id');
+  });
 });

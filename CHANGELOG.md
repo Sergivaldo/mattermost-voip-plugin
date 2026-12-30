@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.0.1
+- Áudio gravado em uma thread agora é publicado como resposta nela. O gravador abre somente no campo em que “Mensagem de voz” foi escolhida, e iniciar outra gravação leva a anterior para a prévia.
+- Trocar de canal ou de thread durante a gravação descarta o áudio e libera o microfone.
+- Corrige a versão mínima do Mattermost para 11.9.0, a primeira com o ponto de extensão usado pelo gravador.
+
 ## 1.0.0
 - Oficializa a primeira versão estável para Mattermost Web e Desktop (`junior.sergivaldo.mattermost-voice-messages`), consolidando player com streaming direto e controle de volume até `200%`, gravação otimizada para Safari/Chrome/Desktop, endurecimento de segurança no endpoint Go, suítes de testes em Go/Vitest e fallback para download quando o plugin está desativado.
 

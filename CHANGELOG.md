@@ -1,6 +1,6 @@
 # Histórico de versões
 
-## 1.0.1
+## 1.1.0
 - Áudio gravado em uma thread agora é publicado como resposta nela. O gravador abre somente no campo em que “Mensagem de voz” foi escolhida, e iniciar outra gravação leva a anterior para a prévia.
 - Trocar de canal ou de thread durante a gravação descarta o áudio e libera o microfone.
 - Corrige a versão mínima do Mattermost para 11.9.0, a primeira com o ponto de extensão usado pelo gravador.

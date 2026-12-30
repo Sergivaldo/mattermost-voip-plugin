@@ -2,7 +2,7 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
-## Novidades da versão 1.0.1
+## Novidades da versão 1.1.0
 - Áudio gravado em uma thread agora é publicado como resposta nela. O gravador abre somente no campo em que “Mensagem de voz” foi escolhida, e iniciar outra gravação leva a anterior para a prévia.
 - Trocar de canal ou de thread durante a gravação descarta o áudio e libera o microfone.
 - Corrige a versão mínima do Mattermost para 11.9.0, a primeira com o ponto de extensão usado pelo gravador.
@@ -53,7 +53,7 @@ O Go é necessário para o fluxo de post customizado deste scaffold porque o sch
 3. Na raiz: `make build`.
 4. Instale o `.tar.gz` de `dist/` em um servidor Mattermost de desenvolvimento.
 
-A versão 1.0.1 foi instalada e testada no Mattermost 11.9.2 local com Chrome; valide também no ambiente e na versão-alvo. O navegador precisa de HTTPS ou localhost para `getUserMedia`.
+A versão 1.1.0 foi instalada e testada no Mattermost 11.9.2 local com Chrome; valide também no ambiente e na versão-alvo. O navegador precisa de HTTPS ou localhost para `getUserMedia`.
 
 ### Mattermost local com Docker
 

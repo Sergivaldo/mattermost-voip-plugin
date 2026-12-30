@@ -2,6 +2,10 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
+## Novidades da versão 1.5.0
+- Permite marcar trechos do áudio com um nome de até 50 caracteres, até 5 por áudio. “Marcações”, no menu do player, lista, renomeia, apaga e toca cada trecho, e as marcas aparecem em amarelo na onda. Só quem marcou vê as suas, no Web e no Desktop.
+- A limpeza feita ao ativar o plugin remove só as travas antigas de envio, e não mais todos os dados guardados.
+
 ## Novidades da versão 1.4.0
 - Permite responder a um trecho do áudio. Com o áudio parado no ponto desejado, a opção “Responder trecho do áudio”, no menu do player, abre a thread com o tempo citado; na resposta, em texto ou em áudio, clicar no tempo toca o áudio original a partir dali.
 - O player ganha um menu próprio, com responder trecho e baixar áudio. Volume e velocidade continuam à vista.
@@ -74,7 +78,7 @@ O Go é necessário para o fluxo de post customizado deste scaffold porque o sch
 3. Na raiz: `make build`.
 4. Instale o `.tar.gz` de `dist/` em um servidor Mattermost de desenvolvimento.
 
-A versão 1.4.0 foi instalada e testada no Mattermost 11.9.2 local com Chrome; valide também no ambiente e na versão-alvo. O navegador precisa de HTTPS ou localhost para `getUserMedia`.
+A versão 1.5.0 foi instalada e testada no Mattermost 11.9.2 local com Chrome; valide também no ambiente e na versão-alvo. O navegador precisa de HTTPS ou localhost para `getUserMedia`.
 
 ### Mattermost local com Docker
 

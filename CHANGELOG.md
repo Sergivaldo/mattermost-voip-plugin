@@ -1,5 +1,9 @@
 # Histórico de versões
 
+## 1.5.0
+- Permite marcar trechos do áudio com um nome de até 50 caracteres, até 5 por áudio. “Marcações”, no menu do player, lista, renomeia, apaga e toca cada trecho, e as marcas aparecem em amarelo na onda. Só quem marcou vê as suas, no Web e no Desktop.
+- A limpeza feita ao ativar o plugin remove só as travas antigas de envio, e não mais todos os dados guardados.
+
 ## 1.4.0
 - Permite responder a um trecho do áudio. Com o áudio parado no ponto desejado, a opção “Responder trecho do áudio”, no menu do player, abre a thread com o tempo citado; na resposta, em texto ou em áudio, clicar no tempo toca o áudio original a partir dali.
 - O player ganha um menu próprio, com responder trecho e baixar áudio. Volume e velocidade continuam à vista.

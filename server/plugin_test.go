@@ -18,7 +18,11 @@ type stubAPI struct {
 	hasPermissionToChannel func(userID, channelID string, permission *model.Permission) bool
 	getPost                func(postID string) (*model.Post, *model.AppError)
 	getFileInfo            func(fileID string) (*model.FileInfo, *model.AppError)
-	kvCompareAndSet        func(key string, oldValue, newValue []byte) (bool, *model.AppError)
+	getChannel             func(channelID string) (*model.Channel, *model.AppError)
+	config                 model.Config
+	usersInChannel         []*model.User
+	teamsByUser            map[string][]*model.Team
+	kvSetWithOptions       func(key string, value []byte, options model.PluginKVSetOptions) (bool, *model.AppError)
 	kvDelete               func(key string) *model.AppError
 	createPost             func(post *model.Post) (*model.Post, *model.AppError)
 	deletedKeys            []string
@@ -46,9 +50,28 @@ func (s *stubAPI) GetFileInfo(fileID string) (*model.FileInfo, *model.AppError) 
 	return nil, nil
 }
 
-func (s *stubAPI) KVCompareAndSet(key string, oldValue, newValue []byte) (bool, *model.AppError) {
-	if s.kvCompareAndSet != nil {
-		return s.kvCompareAndSet(key, oldValue, newValue)
+func (s *stubAPI) GetChannel(channelID string) (*model.Channel, *model.AppError) {
+	if s.getChannel != nil {
+		return s.getChannel(channelID)
+	}
+	return &model.Channel{Id: channelID, Type: model.ChannelTypeOpen}, nil
+}
+
+func (s *stubAPI) GetConfig() *model.Config {
+	return &s.config
+}
+
+func (s *stubAPI) GetUsersInChannel(_, _ string, _, _ int) ([]*model.User, *model.AppError) {
+	return s.usersInChannel, nil
+}
+
+func (s *stubAPI) GetTeamsForUser(userID string) ([]*model.Team, *model.AppError) {
+	return s.teamsByUser[userID], nil
+}
+
+func (s *stubAPI) KVSetWithOptions(key string, value []byte, options model.PluginKVSetOptions) (bool, *model.AppError) {
+	if s.kvSetWithOptions != nil {
+		return s.kvSetWithOptions(key, value, options)
 	}
 	return true, nil
 }
@@ -186,7 +209,7 @@ func TestServeHTTPValidationErrors(t *testing.T) {
 		{name: "multiple file ids", body: `{"channel_id":"channel-1","file_ids":["file-1","file-2"]}`},
 		{name: "empty file id", body: `{"channel_id":"channel-1","file_ids":[""]}`},
 		{name: "negative duration", body: `{"channel_id":"channel-1","file_ids":["file-1"],"duration":-1}`},
-		{name: "excessive duration", body: `{"channel_id":"channel-1","file_ids":["file-1"],"duration":90000}`},
+		{name: "excessive duration", body: `{"channel_id":"channel-1","file_ids":["file-1"],"duration":361}`},
 		{name: "wrong waveform length", body: `{"channel_id":"channel-1","file_ids":["file-1"],"waveform":[1,2,3]}`},
 		{name: "out of range waveform", body: string(outOfRangeBody)},
 	}
@@ -282,9 +305,9 @@ func TestServeHTTPAuthorizationAndFileChecks(t *testing.T) {
 			getFileInfo: func(string) (*model.FileInfo, *model.AppError) {
 				return &model.FileInfo{Id: "file-1", CreatorId: "user-1", ChannelId: "channel-1", MimeType: "audio/ogg"}, nil
 			},
-			kvCompareAndSet: func(key string, oldValue, newValue []byte) (bool, *model.AppError) {
-				if key != "voice_file:file-1" || oldValue != nil || string(newValue) != "user-1" {
-					t.Fatalf("unexpected KVCompareAndSet args: key=%q old=%v new=%q", key, oldValue, string(newValue))
+			kvSetWithOptions: func(key string, value []byte, options model.PluginKVSetOptions) (bool, *model.AppError) {
+				if key != "voice_file:file-1" || string(value) != "user-1" || !options.Atomic || options.OldValue != nil || options.ExpireInSeconds == 0 {
+					t.Fatalf("unexpected KVSetWithOptions args: key=%q value=%q options=%+v", key, string(value), options)
 				}
 				return false, nil
 			},
@@ -292,8 +315,8 @@ func TestServeHTTPAuthorizationAndFileChecks(t *testing.T) {
 
 		rec := httptest.NewRecorder()
 		p.ServeHTTP(&plugin.Context{}, rec, newVoiceRequest(http.MethodPost, "/voice-posts", "user-1", validBody, true))
-		if rec.Code != http.StatusForbidden {
-			t.Fatalf("status = %d, want %d", rec.Code, http.StatusForbidden)
+		if rec.Code != http.StatusConflict {
+			t.Fatalf("status = %d, want %d", rec.Code, http.StatusConflict)
 		}
 	})
 
@@ -302,8 +325,8 @@ func TestServeHTTPAuthorizationAndFileChecks(t *testing.T) {
 			getFileInfo: func(string) (*model.FileInfo, *model.AppError) {
 				return &model.FileInfo{Id: "file-1", CreatorId: "user-1", ChannelId: "channel-1", MimeType: "audio/ogg"}, nil
 			},
-			kvCompareAndSet: func(string, []byte, []byte) (bool, *model.AppError) {
-				return false, model.NewAppError("KVCompareAndSet", "db_err", nil, "", http.StatusInternalServerError)
+			kvSetWithOptions: func(string, []byte, model.PluginKVSetOptions) (bool, *model.AppError) {
+				return false, model.NewAppError("KVSetWithOptions", "db_err", nil, "", http.StatusInternalServerError)
 			},
 		})
 
@@ -356,9 +379,9 @@ func TestServeHTTPSuccess(t *testing.T) {
 			},
 			createPost: func(post *model.Post) (*model.Post, *model.AppError) {
 				savedPost = post
-				created := *post
+				created := post.Clone()
 				created.Id = "post-1"
-				return &created, nil
+				return created, nil
 			},
 		})
 
@@ -379,7 +402,7 @@ func TestServeHTTPSuccess(t *testing.T) {
 			t.Fatalf("decode response failed: %v", err)
 		}
 		if created.Id != "post-1" || created.Type != voicePostType {
-			t.Fatalf("created post = %+v", created)
+			t.Fatalf("created post: id = %q, type = %q", created.Id, created.Type)
 		}
 	})
 
@@ -389,9 +412,9 @@ func TestServeHTTPSuccess(t *testing.T) {
 				return &model.FileInfo{Id: "file-1", CreatorId: "user-1", ChannelId: "channel-1", MimeType: "video/webm", Extension: "webm"}, nil
 			},
 			createPost: func(post *model.Post) (*model.Post, *model.AppError) {
-				created := *post
+				created := post.Clone()
 				created.Id = "post-2"
-				return &created, nil
+				return created, nil
 			},
 		})
 
@@ -425,7 +448,7 @@ func TestServeHTTPThreadRoot(t *testing.T) {
 			p := newTestPlugin(&stubAPI{
 				getPost:     func(string) (*model.Post, *model.AppError) { return tc.root, tc.appErr },
 				getFileInfo: audioFile,
-				kvCompareAndSet: func(string, []byte, []byte) (bool, *model.AppError) {
+				kvSetWithOptions: func(string, []byte, model.PluginKVSetOptions) (bool, *model.AppError) {
 					t.Fatal("file must not be locked for an invalid root")
 					return false, nil
 				},

@@ -5,74 +5,120 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"slices"
 	"strings"
+	"time"
 
 	"github.com/mattermost/mattermost/server/public/model"
 	"github.com/mattermost/mattermost/server/public/plugin"
 )
 
-const (
-	voicePostType     = "custom_voice_message"
-	voiceFileLockKey  = "voice_file:"
-	maxVoiceBodyBytes = 8 * 1024
-)
+const maxVoiceBodyBytes = 8 * 1024
 
 type Plugin struct {
 	plugin.MattermostPlugin
+	limiter voicePostLimiter
 }
 
-type createVoicePostRequest struct {
-	ChannelID string   `json:"channel_id"`
-	RootID    string   `json:"root_id,omitempty"`
-	FileIDs   []string `json:"file_ids"`
-	Duration  float64  `json:"duration"`
-	Waveform  []int    `json:"waveform"`
+// OnActivate removes the locks left without expiration by versions before 1.2.0.
+// The plugin stores nothing else in the KV store.
+func (p *Plugin) OnActivate() error {
+	if appErr := p.API.KVDeleteAll(); appErr != nil {
+		p.API.LogWarn("failed to remove old voice file locks", "error", appErr.Error())
+	}
+	return nil
 }
 
-func (r createVoicePostRequest) validate() error {
-	if r.ChannelID == "" || len(r.FileIDs) != 1 || r.FileIDs[0] == "" {
-		return errors.New("channel_id and exactly one file_id are required")
+func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/voice-posts" {
+		http.NotFound(w, r)
+		return
 	}
-	errInvalidMetadata := errors.New("invalid audio metadata")
-	if r.Duration < 0 || r.Duration > 24*60*60 {
-		return errInvalidMetadata
+	if r.Method != http.MethodPost {
+		w.Header().Set("Allow", http.MethodPost)
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
 	}
-	if len(r.Waveform) != 0 && len(r.Waveform) != 48 {
-		return errInvalidMetadata
+
+	userID := r.Header.Get("Mattermost-User-Id")
+	if userID == "" {
+		http.Error(w, "authentication required", http.StatusUnauthorized)
+		return
 	}
-	for _, value := range r.Waveform {
-		if value < 0 || value > 255 {
-			return errInvalidMetadata
+	if !hasValidRequestOriginHeader(r) {
+		http.Error(w, "CSRF check failed", http.StatusForbidden)
+		return
+	}
+	p.handleCreateVoicePost(w, r, userID)
+}
+
+func (p *Plugin) handleCreateVoicePost(w http.ResponseWriter, r *http.Request, userID string) {
+	input, err := decodeCreateVoicePostRequest(w, r)
+	if err != nil {
+		http.Error(w, "invalid request body", http.StatusBadRequest)
+		return
+	}
+
+	post, created, reqErr := p.createVoicePost(userID, input)
+	if reqErr != nil {
+		http.Error(w, reqErr.message, reqErr.status)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	if created {
+		w.WriteHeader(http.StatusCreated)
+	}
+	if err := json.NewEncoder(w).Encode(post); err != nil {
+		p.API.LogWarn("failed to encode voice post response", "error", err.Error())
+	}
+}
+
+// MessageWillBePosted applies the voice post rules to every new voice post, since the
+// Mattermost API also accepts them without going through this plugin's endpoint.
+func (p *Plugin) MessageWillBePosted(_ *plugin.Context, post *model.Post) (*model.Post, string) {
+	// Posts synced from another server were already checked there and receive their files later.
+	if post.Type != voicePostType || post.GetRemoteID() != "" {
+		return nil, ""
+	}
+	if len(post.FileIds) != 1 {
+		return nil, "a voice post needs exactly one audio file"
+	}
+	audio, err := voiceAudioFromPost(post)
+	if err != nil {
+		return nil, err.Error()
+	}
+	audio.FileID = post.FileIds[0]
+	if err := audio.validate(); err != nil {
+		return nil, err.Error()
+	}
+	if _, reqErr := p.getVoiceFile(audio.FileID); reqErr != nil {
+		return nil, reqErr.message
+	}
+	if !p.limiter.allow(post.UserId, time.Now()) {
+		return nil, tooManyVoicePosts
+	}
+
+	post.AddProp(voiceFileIDProp, audio.FileID)
+	return post, ""
+}
+
+// MessageWillBeUpdated keeps the audio of a voice post unchanged when the post is edited.
+func (p *Plugin) MessageWillBeUpdated(_ *plugin.Context, newPost, oldPost *model.Post) (*model.Post, string) {
+	if oldPost.Type != voicePostType {
+		return newPost, ""
+	}
+	if !slices.Equal(newPost.FileIds, oldPost.FileIds) {
+		return nil, "the audio of a voice post cannot be changed"
+	}
+	for _, name := range voiceProps {
+		if value := oldPost.GetProp(name); value != nil {
+			newPost.AddProp(name, value)
+		} else {
+			newPost.DelProp(name)
 		}
 	}
-	return nil
-}
-
-func (r createVoicePostRequest) validateRoot(api plugin.API) error {
-	if r.RootID == "" {
-		return nil
-	}
-	// GetPost does not return deleted posts.
-	root, appErr := api.GetPost(r.RootID)
-	if appErr != nil || root == nil || root.ChannelId != r.ChannelID || root.RootId != "" {
-		return errors.New("root_id must be a thread root in the same channel")
-	}
-	return nil
-}
-
-func newVoicePost(userID string, input createVoicePostRequest) *model.Post {
-	fileID := input.FileIDs[0]
-	props := map[string]interface{}{"voice_file_id": fileID}
-	if input.Duration > 0 {
-		props["voice_duration"] = input.Duration
-	}
-	if len(input.Waveform) == 48 {
-		props["voice_waveform"] = input.Waveform
-	}
-	return &model.Post{
-		UserId: userID, ChannelId: input.ChannelID, RootId: input.RootID, Message: "", Type: voicePostType,
-		FileIds: []string{fileID}, Props: props,
-	}
+	return newPost, ""
 }
 
 func hasValidRequestOriginHeader(r *http.Request) bool {
@@ -98,94 +144,4 @@ func decodeCreateVoicePostRequest(w http.ResponseWriter, r *http.Request) (creat
 		return input, errors.New("unexpected trailing request body")
 	}
 	return input, nil
-}
-
-func isSupportedVoiceFile(fileInfo *model.FileInfo) bool {
-	mimeType := strings.ToLower(strings.TrimSpace(fileInfo.MimeType))
-	if strings.HasPrefix(mimeType, "audio/") {
-		return true
-	}
-	// Mattermost may identify an audio-only WebM upload as video/webm because
-	// WebM is a container format that can hold either audio or video.
-	return mimeType == "video/webm" && strings.EqualFold(fileInfo.Extension, "webm")
-}
-
-func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/voice-posts" {
-		http.NotFound(w, r)
-		return
-	}
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", http.MethodPost)
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	userID := r.Header.Get("Mattermost-User-Id")
-	if userID == "" {
-		http.Error(w, "authentication required", http.StatusUnauthorized)
-		return
-	}
-	if !hasValidRequestOriginHeader(r) {
-		http.Error(w, "CSRF check failed", http.StatusForbidden)
-		return
-	}
-
-	input, err := decodeCreateVoicePostRequest(w, r)
-	if err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return
-	}
-	if err := input.validate(); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-	if !p.API.HasPermissionToChannel(userID, input.ChannelID, model.PermissionCreatePost) {
-		http.Error(w, "user does not have permission to post in this channel", http.StatusForbidden)
-		return
-	}
-	if err := input.validateRoot(p.API); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
-		return
-	}
-
-	fileInfo, appErr := p.API.GetFileInfo(input.FileIDs[0])
-	if appErr != nil || fileInfo == nil {
-		http.Error(w, "audio file not found", http.StatusBadRequest)
-		return
-	}
-	if fileInfo.CreatorId != userID || fileInfo.PostId != "" || fileInfo.ChannelId != input.ChannelID {
-		http.Error(w, "file cannot be used for this voice post", http.StatusForbidden)
-		return
-	}
-	if !isSupportedVoiceFile(fileInfo) {
-		http.Error(w, "uploaded file is not audio", http.StatusBadRequest)
-		return
-	}
-
-	lockKey := voiceFileLockKey + input.FileIDs[0]
-	locked, appErr := p.API.KVCompareAndSet(lockKey, nil, []byte(userID))
-	if appErr != nil {
-		http.Error(w, "could not verify audio file state", http.StatusInternalServerError)
-		return
-	}
-	if !locked {
-		http.Error(w, "file cannot be used for this voice post", http.StatusForbidden)
-		return
-	}
-
-	post, appErr := p.API.CreatePost(newVoicePost(userID, input))
-	if appErr != nil {
-		if delErr := p.API.KVDelete(lockKey); delErr != nil {
-			p.API.LogWarn("failed to release voice file lock after post creation error", "error", delErr.Error())
-		}
-		http.Error(w, "Mattermost rejected the voice post", http.StatusForbidden)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusCreated)
-	if err := json.NewEncoder(w).Encode(post); err != nil {
-		p.API.LogWarn("failed to encode voice post response", "error", err.Error())
-	}
 }

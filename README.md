@@ -2,6 +2,10 @@
 
 Plugin Mattermost para Web e Desktop. O Web App usa React/TypeScript; o componente Go cria posts com tipo customizado.
 
+## Novidades da versão 1.3.0
+- Permite pausar e retomar a gravação. O tempo pausado não conta para o limite de 5 minutos, e o microfone fica desligado durante a pausa.
+- Lembra a velocidade e o volume escolhidos em cada aparelho, em todos os players. Silenciar um áudio vale só para ele e não é lembrado.
+
 ## Novidades da versão 1.2.0
 - O botão de play fica azul nos áudios ainda não ouvidos e cinza nos já ouvidos. A marcação acontece quando a reprodução começa e vale para o aparelho em uso, com os últimos 500 áudios ouvidos; as próprias mensagens aparecem sempre como ouvidas.
 - O gravador agora ocupa o lugar do campo de mensagem, sem perder o texto já digitado, e a onda usa a largura toda. A lixeira e o botão principal ficam sempre na mesma posição, e o limite de tempo aparece só nos últimos 30 segundos.
@@ -51,7 +55,7 @@ O Mattermost não informa ao plugin em qual composer houve o clique. Essa identi
 
 ## Fluxo
 1. O browser grava com `getUserMedia` e `MediaRecorder`.
-2. O usuário pode pré-visualizar, descartar ou enviar.
+2. O usuário pode pausar, retomar, pré-visualizar, descartar ou enviar.
 3. O browser faz upload em `POST /api/v4/files`.
 4. O endpoint do plugin Go valida a permissão no canal, a thread (`root_id`, quando houver) e o arquivo, e cria um post customizado usando `p.API.CreatePost`.
 5. O Web App renderiza o player React.
@@ -64,7 +68,7 @@ O Go é necessário para o fluxo de post customizado deste scaffold porque o sch
 3. Na raiz: `make build`.
 4. Instale o `.tar.gz` de `dist/` em um servidor Mattermost de desenvolvimento.
 
-A versão 1.2.0 foi instalada e testada no Mattermost 11.9.2 local com Chrome; valide também no ambiente e na versão-alvo. O navegador precisa de HTTPS ou localhost para `getUserMedia`.
+A versão 1.3.0 foi instalada e testada no Mattermost 11.9.2 local com Chrome; valide também no ambiente e na versão-alvo. O navegador precisa de HTTPS ou localhost para `getUserMedia`.
 
 ### Mattermost local com Docker
 

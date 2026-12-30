@@ -3,17 +3,15 @@ import {VolumeIcon} from './IconButtons';
 
 export interface VoicePlayerVolumeControlProps {
   volumePercent: number;
+  /** Called only with values above zero. */
   onChange: (nextPercent: number) => void;
+  onMutedChange: (muted: boolean) => void;
 }
 
-export default function VoicePlayerVolumeControl({volumePercent, onChange}: VoicePlayerVolumeControlProps): JSX.Element {
+export default function VoicePlayerVolumeControl({volumePercent, onChange, onMutedChange}: VoicePlayerVolumeControlProps): JSX.Element {
   const [open, setOpen] = useState(false);
-  const lastNonZeroVolume = useRef(100);
+  const volumeBeforeDrag = useRef<number | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  if (volumePercent > 0) {
-    lastNonZeroVolume.current = volumePercent;
-  }
 
   useEffect(() => {
     if (!open) return;
@@ -38,8 +36,14 @@ export default function VoicePlayerVolumeControl({volumePercent, onChange}: Voic
     };
   }, [open]);
 
-  function toggleMute(): void {
-    onChange(volumePercent === 0 ? lastNonZeroVolume.current : 0);
+  function slideTo(nextPercent: number): void {
+    if (nextPercent > 0) {
+      onChange(nextPercent);
+      return;
+    }
+    // Dragging to zero mutes, so the low values crossed on the way must not become the volume.
+    if (volumeBeforeDrag.current) onChange(volumeBeforeDrag.current);
+    onMutedChange(true);
   }
 
   return (
@@ -63,7 +67,7 @@ export default function VoicePlayerVolumeControl({volumePercent, onChange}: Voic
             className="MattermostVoiceMessages-volumeMuteButton"
             aria-label={volumePercent === 0 ? 'Ativar som' : 'Silenciar áudio'}
             title={volumePercent === 0 ? 'Ativar som' : 'Silenciar áudio'}
-            onClick={toggleMute}
+            onClick={() => onMutedChange(volumePercent > 0)}
           >
             <VolumeIcon level={volumePercent} />
           </button>
@@ -76,7 +80,9 @@ export default function VoicePlayerVolumeControl({volumePercent, onChange}: Voic
             step={10}
             value={volumePercent}
             aria-label="Volume do áudio"
-            onChange={(event) => onChange(Number(event.target.value))}
+            onPointerDown={() => { volumeBeforeDrag.current = volumePercent; }}
+            onPointerUp={() => { volumeBeforeDrag.current = null; }}
+            onChange={(event) => slideTo(Number(event.target.value))}
           />
           <button
             type="button"

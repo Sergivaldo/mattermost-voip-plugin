@@ -1,7 +1,8 @@
 import React from 'react';
 import {act, cleanup, fireEvent, render, screen, waitFor} from '@testing-library/react';
-import {afterEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import VoiceAudioPlayer from '../../src/components/VoiceAudioPlayer';
+import {setPlaybackSpeed, setPlaybackVolume} from '../../src/utils/PlaybackPreferences';
 
 const OriginalAudioContext = globalThis.AudioContext;
 const originalCreateObjectURL = URL.createObjectURL;
@@ -25,6 +26,50 @@ class MockAudioContext {
 function useMockAudioContext(): void {
   Object.defineProperty(globalThis, 'AudioContext', {configurable: true, value: MockAudioContext});
 }
+
+const preferencesKey = 'junior.sergivaldo.mattermost-voice-messages:playback';
+
+function storePreferences(value: unknown): void {
+  localStorage.setItem(preferencesKey, typeof value === 'string' ? value : JSON.stringify(value));
+}
+
+function storedPreferences(): unknown {
+  return JSON.parse(localStorage.getItem(preferencesKey) ?? 'null');
+}
+
+function renderPlayer(label: string, compact?: boolean): HTMLAudioElement {
+  render(<VoiceAudioPlayer src={`/api/v4/files/${label}`} ariaLabel={label} compact={compact} />);
+  return screen.getByLabelText(label) as HTMLAudioElement;
+}
+
+function useGainAudioContext() {
+  const gain = {gain: {value: 1}, connect: vi.fn()};
+  const created = vi.fn();
+  class CountingAudioContext {
+    state = 'running';
+    destination = {};
+    constructor() { created(); }
+    createMediaElementSource = () => ({connect: vi.fn()});
+    createGain = () => gain;
+    resume = async () => undefined;
+    close = async () => undefined;
+  }
+  Object.defineProperty(globalThis, 'AudioContext', {configurable: true, value: CountingAudioContext});
+  return {gain, created};
+}
+
+function changeVolume(player: number, value: string): void {
+  fireEvent.click(screen.getAllByRole('button', {name: /^Volume \d+%$/})[player]);
+  fireEvent.change(screen.getByRole('slider', {name: 'Volume do áudio'}), {target: {value}});
+  fireEvent.keyDown(document, {key: 'Escape'});
+}
+
+beforeEach(() => {
+  // The module keeps the preferences in memory when a write fails, so reset both.
+  setPlaybackSpeed(1);
+  setPlaybackVolume(100);
+  localStorage.clear();
+});
 
 afterEach(() => {
   cleanup();
@@ -414,12 +459,14 @@ describe('VoiceAudioPlayer', () => {
     expect(createMediaElementSource).not.toHaveBeenCalled();
 
     fireEvent.change(slider, {target: {value: '200'}});
-    expect(createMediaElementSource).toHaveBeenCalledOnce();
-    expect(gainNode.gain.value).toBe(2);
+    expect(createMediaElementSource).not.toHaveBeenCalled();
     expect(audio.volume).toBe(1);
     expect(screen.getByRole('button', {name: 'Volume 200%'}).classList.contains('is-boosted')).toBe(true);
 
     fireEvent.click(screen.getByRole('button', {name: 'Reproduzir áudio'}));
+    expect(createMediaElementSource).toHaveBeenCalledOnce();
+    expect(gainNode.gain.value).toBe(2);
+    expect(audio.volume).toBe(1);
     expect(resume).toHaveBeenCalled();
 
     fireEvent.change(slider, {target: {value: '50'}});
@@ -438,6 +485,157 @@ describe('VoiceAudioPlayer', () => {
     expect(screen.queryByRole('dialog', {name: 'Controle de volume'})).toBeNull();
 
     unmount();
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it('starts with the saved speed and volume', () => {
+    storePreferences({speed: 1.5, volume: 60});
+    const audio = renderPlayer('Salvo');
+
+    expect(screen.getByRole('button', {name: 'Velocidade 1.5x'})).toBeTruthy();
+    expect(screen.getByRole('button', {name: 'Volume 60%'})).toBeTruthy();
+    expect(audio.playbackRate).toBe(1.5);
+    expect(audio.volume).toBe(0.6);
+  });
+
+  it('applies a change to the players already on screen and to the next ones', () => {
+    const first = renderPlayer('Primeiro');
+    const second = renderPlayer('Segundo');
+
+    fireEvent.click(screen.getAllByRole('button', {name: 'Velocidade 1x'})[0]);
+    changeVolume(0, '40');
+
+    expect([first.playbackRate, second.playbackRate]).toEqual([1.5, 1.5]);
+    expect([first.volume, second.volume]).toEqual([0.4, 0.4]);
+    expect(storedPreferences()).toEqual({speed: 1.5, volume: 40});
+
+    const next = renderPlayer('Terceiro');
+    expect(next.playbackRate).toBe(1.5);
+    expect(next.volume).toBe(0.4);
+  });
+
+  it('follows a change made in another tab', () => {
+    const audio = renderPlayer('Outra aba');
+
+    storePreferences({speed: 2, volume: 30});
+    act(() => { window.dispatchEvent(new StorageEvent('storage')); });
+
+    expect(audio.playbackRate).toBe(2);
+    expect(audio.volume).toBe(0.3);
+  });
+
+  it('mutes only the player that was muted and does not save it', () => {
+    storePreferences({speed: 1, volume: 80});
+    const first = renderPlayer('Primeiro');
+    const second = renderPlayer('Segundo');
+
+    changeVolume(0, '0');
+
+    expect(first.volume).toBe(0);
+    expect(second.volume).toBe(0.8);
+    expect(storedPreferences()).toEqual({speed: 1, volume: 80});
+
+    changeVolume(0, '50');
+    expect([first.volume, second.volume]).toEqual([0.5, 0.5]);
+    expect(storedPreferences()).toEqual({speed: 1, volume: 50});
+  });
+
+  it('ignores the saved volume in the compact player, but not the speed', () => {
+    storePreferences({speed: 2, volume: 30});
+    const audio = renderPlayer('Prévia compacta', true);
+
+    expect(audio.volume).toBe(1);
+    expect(audio.playbackRate).toBe(2);
+  });
+
+  it('creates the AudioContext for a saved boost only when the player plays', () => {
+    const {gain, created} = useGainAudioContext();
+    storePreferences({speed: 1, volume: 150});
+    const first = renderPlayer('Primeiro');
+    renderPlayer('Segundo');
+
+    expect(created).not.toHaveBeenCalled();
+    expect(first.volume).toBe(1);
+
+    Object.defineProperty(first, 'play', {configurable: true, value: vi.fn(async () => undefined)});
+    fireEvent.click(screen.getAllByRole('button', {name: 'Reproduzir áudio'})[0]);
+
+    expect(created).toHaveBeenCalledOnce();
+    expect(gain.gain.value).toBe(1.5);
+  });
+
+  it('boosts a player that is already playing when the volume changes', () => {
+    const {gain, created} = useGainAudioContext();
+    const audio = renderPlayer('Tocando');
+    Object.defineProperty(audio, 'paused', {configurable: true, value: false});
+
+    changeVolume(0, '180');
+
+    expect(created).toHaveBeenCalledOnce();
+    expect(gain.gain.value).toBe(1.8);
+  });
+
+  it('reapplies the speed after the browser resets it while loading or playing', () => {
+    storePreferences({speed: 2, volume: 100});
+    const audio = renderPlayer('Recarregado');
+
+    audio.playbackRate = 1;
+    fireEvent.loadedMetadata(audio);
+    expect(audio.playbackRate).toBe(2);
+
+    audio.playbackRate = 1;
+    fireEvent.play(audio);
+    expect(audio.playbackRate).toBe(2);
+  });
+
+  it('restores the volume in use when unmuting, even if it changed in another player', () => {
+    storePreferences({speed: 1, volume: 80});
+    render(<><VoiceAudioPlayer src="/a" ariaLabel="A" /><VoiceAudioPlayer src="/b" ariaLabel="B" /></>);
+    const first = screen.getByLabelText('A') as HTMLAudioElement;
+    changeVolume(0, '0');
+    fireEvent.pointerDown(document.body);
+    changeVolume(1, '50');
+    fireEvent.pointerDown(document.body);
+    expect(first.volume).toBe(0);
+
+    fireEvent.click(screen.getByRole('button', {name: 'Volume 0%'}));
+    fireEvent.click(screen.getByRole('button', {name: 'Ativar som'}));
+    expect(first.volume).toBe(0.5);
+    expect(storedPreferences()).toEqual({speed: 1, volume: 50});
+  });
+
+  it('keeps the previous volume when the slider is dragged down to zero', () => {
+    storePreferences({speed: 1, volume: 80});
+    render(<VoiceAudioPlayer src="/a" ariaLabel="A" />);
+    fireEvent.click(screen.getByRole('button', {name: 'Volume 80%'}));
+    const slider = screen.getByRole('slider', {name: 'Volume do áudio'});
+    fireEvent.pointerDown(slider);
+    for (const value of ['40', '10', '0']) fireEvent.change(slider, {target: {value}});
+
+    expect((screen.getByLabelText('A') as HTMLAudioElement).volume).toBe(0);
+    expect(storedPreferences()).toEqual({speed: 1, volume: 80});
+  });
+
+  it('shares one AudioContext between boosted players and closes it with the last one', () => {
+    const close = vi.fn(async () => undefined);
+    const created = vi.fn();
+    vi.stubGlobal('AudioContext', class {
+      constructor() { created(); }
+      destination = {};
+      createMediaElementSource = vi.fn(() => ({connect: vi.fn()}));
+      createGain = vi.fn(() => ({gain: {value: 1}, connect: vi.fn(), disconnect: vi.fn()}));
+      resume = vi.fn(async () => undefined);
+      close = close;
+    });
+    storePreferences({speed: 1, volume: 150});
+    const first = render(<VoiceAudioPlayer src="/a" ariaLabel="A" />);
+    const second = render(<VoiceAudioPlayer src="/b" ariaLabel="B" />);
+    for (const label of ['A', 'B']) fireEvent.play(screen.getByLabelText(label));
+    expect(created).toHaveBeenCalledOnce();
+
+    first.unmount();
+    expect(close).not.toHaveBeenCalled();
+    second.unmount();
     expect(close).toHaveBeenCalledOnce();
   });
 });

@@ -1,19 +1,25 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import VoiceAudioPlayer from './VoiceAudioPlayer';
 import ProgressIndicator from './ProgressIndicator';
 import VoiceRecorderController, {RecorderState} from './VoiceRecorderController';
-import {maxRecordingSeconds} from './VoiceRecorderWriter';
-import {DeleteRecordingButton, CancelRecordingButton, CancelSendingButton, StopRecordingButton, SendAudioButton} from './IconButtons';
+import {maxRecordingSeconds} from '../recording/MicrophoneRecorder';
+import {
+  DeleteRecordingButton, CancelRecordingButton, CancelSendingButton, PauseRecordingButton,
+  StopRecordingButton, SendAudioButton,
+} from './IconButtons';
 import {formatTime} from '../utils/DateTimeUtils';
 
 interface Props {
   channelId: string;
+  rootId: string;
   onCancel: () => void;
   onSent: () => void;
 }
 
-const recordingBars = 36;
+const recordingBars = 240;
 const nearLimitSeconds = 30;
+// Shorter than a second so the display does not lag after resuming in the middle of one.
+const timerRefreshMs = 200;
 
 function applyLiveLevels(container: HTMLElement | null, levels: number[]): void {
   if (!container) return;
@@ -32,21 +38,20 @@ const RecordingWaveform = React.memo(React.forwardRef<HTMLDivElement>((_, ref): 
   </div>
 )));
 
-const RecordingTimer = React.memo((): JSX.Element => {
+const RecordingTimer = React.memo(({readElapsedSeconds}: {readElapsedSeconds: () => number}): JSX.Element => {
   const [elapsed, setElapsed] = useState(0);
   useEffect(() => {
-    const startedAt = Date.now();
-    const timer = window.setInterval(() => setElapsed(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    const timer = window.setInterval(() => setElapsed(Math.floor(readElapsedSeconds())), timerRefreshMs);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [readElapsedSeconds]);
   const remaining = Math.max(0, maxRecordingSeconds - elapsed);
   return <span className="MattermostVoiceMessages-timerGroup">
     <time className="MattermostVoiceMessages-timer">{formatTime(elapsed)}</time>
-    <span className={`MattermostVoiceMessages-timerLimit${remaining <= nearLimitSeconds ? ' is-near-limit' : ''}`}>/ {formatTime(maxRecordingSeconds)}</span>
+    {remaining <= nearLimitSeconds && <span className="MattermostVoiceMessages-timerLimit">/ {formatTime(maxRecordingSeconds)}</span>}
   </span>;
 });
 
-export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX.Element {
+export default function VoiceRecorder({channelId, rootId, onCancel, onSent}: Props): JSX.Element {
   const [state, setState] = useState<RecorderState>({status: 'starting', blob: null, error: null});
   const controller = useRef<VoiceRecorderController | null>(null);
   const waveformRef = useRef<HTMLDivElement>(null);
@@ -55,12 +60,14 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
   const onSentRef = useRef(onSent);
   const [previewURL, setPreviewURL] = useState<string | null>(null);
   onSentRef.current = onSent;
+  const readElapsedSeconds = useCallback(() => controller.current?.elapsedSeconds ?? 0, []);
 
   useEffect(() => {
     hasLiveLevelsRef.current = false;
     liveLevelsRef.current = Array(recordingBars).fill(4);
     const instance = new VoiceRecorderController(
       channelId,
+      rootId,
       setState,
       () => onSentRef.current(),
       (peak) => {
@@ -77,7 +84,7 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
       instance.dispose();
       controller.current = null;
     };
-  }, [channelId]);
+  }, [channelId, rootId]);
 
   useEffect(() => {
     if (state.status === 'recording' && hasLiveLevelsRef.current) {
@@ -98,8 +105,10 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
     return <div className="MattermostVoiceMessages-recorderControls">
       <DeleteRecordingButton onClick={onCancel} />
       <span className="MattermostVoiceMessages-recordingDot" aria-hidden="true" />
-      <RecordingTimer />
+      <RecordingTimer readElapsedSeconds={readElapsedSeconds} />
       <RecordingWaveform ref={waveformRef} />
+      {controller.current?.supportsPause && <PauseRecordingButton paused={status === 'paused'}
+        onClick={() => status === 'paused' ? controller.current?.resume() : controller.current?.pause()} />}
       <StopRecordingButton onClick={() => controller.current?.stop()} />
     </div>;
   }
@@ -111,16 +120,12 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
     </div>;
   }
 
-  function onPreview(): JSX.Element {
-    if (error) {
-      return <div className="MattermostVoiceMessages-recorderControls">
-        {previewURL && blob && <VoiceAudioPlayer src={previewURL} audioBlob={blob} ariaLabel="Prévia da mensagem de voz" />}
-      </div>;
-    }
+  function onPreview(): JSX.Element | null {
+    if (error && !blob) return null;
     return <div className="MattermostVoiceMessages-recorderControls">
-      <DeleteRecordingButton onClick={onCancel} />
-      {previewURL && blob && <VoiceAudioPlayer src={previewURL} audioBlob={blob} ariaLabel="Prévia da mensagem de voz" />}
-      <SendAudioButton onClick={() => void controller.current?.send()} disabled={!blob} />
+      {!error && <DeleteRecordingButton onClick={onCancel} />}
+      {previewURL && blob && <VoiceAudioPlayer src={previewURL} audioBlob={blob} ariaLabel="Prévia da mensagem de voz" compact={true} />}
+      {!error && <SendAudioButton onClick={() => void controller.current?.send()} disabled={!blob} />}
     </div>;
   }
 
@@ -131,9 +136,10 @@ export default function VoiceRecorder({channelId, onCancel, onSent}: Props): JSX
     </div>;
   }
 
-  const statusView: Record<RecorderState['status'], () => JSX.Element> = {
+  const statusView: Record<RecorderState['status'], () => JSX.Element | null> = {
     starting: onStarting,
     recording: onRecording,
+    paused: onRecording,
     preview: onPreview,
     sending: onSending,
   };

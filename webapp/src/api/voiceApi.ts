@@ -42,6 +42,7 @@ async function responseError(response: Response): Promise<string> {
 }
 
 export interface SendVoiceMessageOptions {
+  rootId?: string;
   signal?: AbortSignal;
   uploadedFileId?: string;
   onUploaded?: (fileId: string) => void;
@@ -72,6 +73,14 @@ async function uploadVoiceFile(channelId: string, audio: Blob, signal?: AbortSig
   return fileId;
 }
 
+// Mattermost leaves the channel unread for the author of a post created by a plugin.
+function markChannelViewed(channelId: string): void {
+  const options = Client4.getOptions({
+    method: 'post', body: JSON.stringify({channel_id: channelId, collapsed_threads_supported: true}),
+  });
+  void fetch(path('/api/v4/channels/members/me/view'), {...options, keepalive: true}).catch(() => undefined);
+}
+
 export async function sendVoiceMessage(channelId: string, audio: Blob, options?: SendVoiceMessageOptions): Promise<void> {
   let metadata: {duration: number; waveform: number[]} | undefined;
   try {
@@ -91,7 +100,7 @@ export async function sendVoiceMessage(channelId: string, audio: Blob, options?:
   try {
     createPost = await fetch(path(`/plugins/${PLUGIN_ID}/voice-posts`), Client4.getOptions({
       method: 'post', headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({channel_id: channelId, file_ids: [fileId], ...metadata}),
+      body: JSON.stringify({channel_id: channelId, root_id: options?.rootId || undefined, file_ids: [fileId], ...metadata}),
       signal: options?.signal,
     }));
   } catch (cause) {
@@ -99,6 +108,7 @@ export async function sendVoiceMessage(channelId: string, audio: Blob, options?:
     throw new Error('O áudio foi enviado, mas a mensagem não foi criada. Verifique sua conexão e tente enviar novamente.');
   }
   if (!createPost.ok) throw new Error(await responseError(createPost));
+  if (!options?.rootId) markChannelViewed(channelId);
 }
 
 export function getVoiceFileURL(fileId: string): string {

@@ -53,6 +53,15 @@ jobs:
             go mod tidy
           fi
 
+      - name: Check Go code and known vulnerabilities
+        run: |
+          go vet ./...
+          go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
+
+      - name: Check Web App dependencies
+        working-directory: webapp
+        run: npm audit --audit-level=high
+
       - name: Run Go server tests
         run: go test ./...
 

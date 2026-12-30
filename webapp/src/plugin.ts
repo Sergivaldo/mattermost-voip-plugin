@@ -2,6 +2,7 @@ import React from 'react';
 import VoiceAttachmentRecorder, {MicrophoneIcon, openVoiceRecorder} from './components/VoiceAttachmentRecorder';
 import VoiceMessagePost from './components/VoiceMessagePost';
 import {configureSiteURL} from './api/voiceApi';
+import {configurePlayedMessages} from './utils/PlayedMessages';
 import {VOICE_POST_TYPE} from './manifest';
 import type {MattermostStore, PluginRegistry} from './types/mattermost-webapp';
 
@@ -13,13 +14,11 @@ export default class Plugin {
   public initialize(registry: PluginRegistry, store: MattermostStore): void {
     const siteURL = store.getState().entities?.general?.config?.SiteURL;
     configureSiteURL(siteURL);
+    configurePlayedMessages(() => store.getState().entities?.users?.currentUserId);
     this.composerRegistrationId = registry.registerChannelComposerBannerComponent(VoiceAttachmentRecorder);
     this.uploadMethodRegistrationId = registry.registerFileUploadMethod(
       React.createElement(MicrophoneIcon),
-      () => {
-        const channelId = store.getState().entities?.channels?.currentChannelId;
-        if (channelId) openVoiceRecorder(channelId);
-      },
+      () => openVoiceRecorder(store.getState()),
       'Mensagem de voz',
     );
     this.postTypeRegistrationId = registry.registerPostTypeComponent(VOICE_POST_TYPE, VoiceMessagePost);

@@ -47,12 +47,21 @@ export const CancelRecordingButton = (props: ButtonProps): JSX.Element => <IconB
 export const CancelSendingButton = (props: ButtonProps): JSX.Element => <IconButton
   iconName="trash-can-outline" className="MattermostVoiceMessages-deleteButton" aria-label="Cancelar envio" {...props} />;
 
+// A single button for both actions, so it keeps the keyboard focus when toggled.
+export const PauseRecordingButton = ({paused, ...props}: ButtonProps & {paused: boolean}): JSX.Element => <IconButton
+  iconName={paused ? 'microphone' : 'pause'} className="MattermostVoiceMessages-pauseButton"
+  aria-label={paused ? 'Retomar gravação' : 'Pausar gravação'} {...props} />;
+
 export const StopRecordingButton = (props: ButtonProps): JSX.Element => <IconButton
   iconName="square" className="MattermostVoiceMessages-stopButton" aria-label="Parar gravação" {...props} />;
 
 export const SendAudioButton = (props: ButtonProps): JSX.Element => <IconButton
   iconName="send" className="MattermostVoiceMessages-sendButton" aria-label="Enviar áudio" {...props} />;
 
-export const PlayAudioButton = ({playing, ...props}: ButtonProps & {playing: boolean}): JSX.Element =>
-  <IconButton iconName={playing ? 'pause' : 'play'} className="MattermostVoiceMessages-playButton"
-    aria-label={playing ? 'Pausar áudio' : 'Reproduzir áudio'} {...props} />;
+// `played` is left out where it does not apply, such as the preview before sending.
+export function PlayAudioButton({playing, played, ...props}: ButtonProps & {playing: boolean; played?: boolean}): JSX.Element {
+  const playedClass = played === undefined ? '' : played ? ' is-played' : ' is-unplayed';
+  const playLabel = played === false ? 'Reproduzir áudio não ouvido' : 'Reproduzir áudio';
+  return <IconButton iconName={playing ? 'pause' : 'play'} className={`MattermostVoiceMessages-playButton${playedClass}`}
+    aria-label={playing ? 'Pausar áudio' : playLabel} {...props} />;
+}

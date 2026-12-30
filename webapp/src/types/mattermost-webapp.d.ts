@@ -10,11 +10,14 @@ export interface PluginRegistry {
   unregisterPostTypeComponent(id: string): void;
 }
 
-export interface MattermostStore {
-  getState(): {
-    entities?: {
-      general?: {config?: {SiteURL?: string}};
-      channels?: {currentChannelId?: string};
-    };
+export interface MattermostState {
+  entities?: {
+    general?: {config?: {SiteURL?: string}};
+    users?: {currentUserId?: string};
   };
+  views?: {rhs?: {selectedPostId?: string}};
+}
+
+export interface MattermostStore {
+  getState(): MattermostState;
 }

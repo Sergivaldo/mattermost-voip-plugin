@@ -5,6 +5,7 @@ import VoiceAudioPlayerController from './VoiceAudioPlayerController';
 import VoicePlayerProgressBar, {updateProgressBars} from './VoicePlayerProgressBar';
 import VoicePlayerVolumeControl from './VoicePlayerVolumeControl';
 import ProgressIndicator from './ProgressIndicator';
+import {useFittedWaveform} from '../hooks/useFittedWaveform';
 import {useVolumeGain} from '../hooks/useVolumeGain';
 import {useWaveform} from '../hooks/useWaveform';
 import {defaultVolumePercent, maxVolumePercent, playbackSpeeds, setPlaybackSpeed, setPlaybackVolume, usePlaybackPreferences} from '../utils/PlaybackPreferences';
@@ -20,7 +21,7 @@ interface Props {
   audioBlob?: Blob;
   storedDuration?: number;
   storedWaveform?: number[];
-  /** Shows only play, progress and speed. */
+  /** Shows only play, progress and speed, with the waveform filling the available width. */
   compact?: boolean;
   played?: boolean;
   onPlayed?: () => void;
@@ -41,7 +42,8 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
   // The preview before sending has no volume control, so it ignores the saved volume.
   const volumePercent = compact ? defaultVolumePercent : muted ? 0 : volume;
   const prepareVolume = useVolumeGain(audio, volumePercent);
-  const waveformHeights = useWaveform({src, audioBlob, storedDuration, storedWaveform, onDurationRead: setDuration});
+  const heights = useWaveform({src, audioBlob, storedDuration, storedWaveform, onDurationRead: setDuration});
+  const waveformHeights = useFittedWaveform(progressBar, heights, compact);
 
   useEffect(() => {
     pendingSeek.current = null;
@@ -135,7 +137,7 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
 
   return (
     <div
-      className="MattermostVoiceMessages-messagePlayer"
+      className={`MattermostVoiceMessages-messagePlayer${played === false ? ' is-unplayed' : ''}`}
       onClick={(event) => event.stopPropagation()}
       onMouseDown={(event) => event.stopPropagation()}
       onPointerDown={(event) => event.stopPropagation()}

@@ -3,6 +3,7 @@
 ## 1.3.0
 - Permite pausar e retomar a gravação. O tempo pausado não conta para o limite de 5 minutos, e o microfone fica desligado durante a pausa.
 - Lembra a velocidade e o volume escolhidos em cada aparelho, em todos os players. Silenciar um áudio vale só para ele e não é lembrado.
+- Áudio não ouvido ganha também um fundo azul-claro no player, e a onda da prévia preenche a largura com barras finas, como durante a gravação.
 
 ## 1.2.0
 - O botão de play fica azul nos áudios ainda não ouvidos e cinza nos já ouvidos. A marcação acontece quando a reprodução começa e vale para o aparelho em uso, com os últimos 500 áudios ouvidos; as próprias mensagens aparecem sempre como ouvidas.

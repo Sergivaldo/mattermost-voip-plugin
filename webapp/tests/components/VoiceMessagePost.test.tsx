@@ -71,12 +71,14 @@ describe('VoiceMessagePost', () => {
     const unplayed = screen.getAllByRole('button', {name: 'Reproduzir áudio não ouvido'});
     expect(unplayed).toHaveLength(2);
     expect(unplayed[0].classList.contains('is-unplayed')).toBe(true);
+    expect(document.querySelectorAll('.MattermostVoiceMessages-messagePlayer.is-unplayed')).toHaveLength(2);
 
     fireEvent.playing(screen.getAllByLabelText('Mensagem de voz')[0]);
 
     const played = screen.getAllByRole('button', {name: 'Reproduzir áudio'});
     expect(played).toHaveLength(2);
     expect(played.every((button) => button.classList.contains('is-played'))).toBe(true);
+    expect(document.querySelector('.MattermostVoiceMessages-messagePlayer.is-unplayed')).toBeNull();
   });
 
   it('keeps a message unplayed when playback was requested but did not start', () => {

@@ -1,7 +1,8 @@
+/* While open, the recorder takes the place of the message box, which keeps its draft while hidden. */
+.post-create__container:has(> .MattermostVoiceMessages-composerBanner.is-recorder-open) > form { display: none; }
 .MattermostVoiceMessages-composerBanner.is-recorder-open {
-  box-sizing: border-box; position: relative; z-index: 100;
-  display: flex; justify-content: flex-end; align-items: center;
-  height: 56px; margin-bottom: -56px; padding: 6px 24px 6px 0;
+  box-sizing: border-box; margin: 0 24px 24px; padding: 8px 10px;
+  border: 2px solid color-mix(in srgb, var(--center-channel-color, #222) 16%, transparent); border-radius: 4px;
   background: var(--center-channel-bg, #fff);
 }
 .MattermostVoiceMessages-recorder button {
@@ -11,16 +12,10 @@
   color: var(--center-channel-color, #222); cursor: pointer; font: inherit;
 }
 .MattermostVoiceMessages-recorder {
-  box-sizing: border-box; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; width: 100%; min-height: 44px;
-  color: var(--center-channel-color, #222);
+  display: flex; flex-direction: column; gap: 8px; color: var(--center-channel-color, #222);
 }
 .MattermostVoiceMessages-recorderControls {
-  box-sizing: border-box; display: flex; align-items: center; gap: 12px;
-  width: max-content; max-width: 100%; height: 44px; margin-left: auto;
-}
-.MattermostVoiceMessages-recorder.is-recording,
-.MattermostVoiceMessages-recorder.is-preview {
-  height: 44px; min-height: 44px; flex-wrap: nowrap;
+  display: flex; align-items: center; gap: 10px; height: 36px;
 }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-deleteButton {
   width: 36px; height: 36px; justify-content: center; padding: 0; border: 0;
@@ -34,8 +29,7 @@
 .MattermostVoiceMessages-recordingDot { flex: 0 0 10px; width: 10px; height: 10px; border-radius: 50%; background: #e65362; }
 .MattermostVoiceMessages-timerGroup { display: inline-flex; align-items: baseline; gap: 4px; font-variant-numeric: tabular-nums; }
 .MattermostVoiceMessages-timer { min-width: 40px; font-variant-numeric: tabular-nums; }
-.MattermostVoiceMessages-timerLimit { font-size: 11px; opacity: .7; }
-.MattermostVoiceMessages-timerLimit.is-near-limit { color: var(--error-text, #c62828); opacity: 1; font-weight: 600; }
+.MattermostVoiceMessages-timerLimit { color: var(--error-text, #c62828); font-size: 11px; font-weight: 600; white-space: nowrap; }
 .MattermostVoiceMessages-waveform {
   display: flex; flex: 0 1 420px; width: 420px; min-width: 20px; max-width: 420px; height: 28px; align-items: center;
   justify-content: center; gap: 3px; overflow: hidden;
@@ -44,6 +38,9 @@
   display: block; flex: 1 1 1px; max-width: 2px; height: var(--bar-height); border-radius: 0;
   background: var(--center-channel-color, #aaa); opacity: .65;
 }
+/* Only the most recent bars fit; the older ones overflow on the left. */
+.MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform { flex: 1 1 auto; width: auto; max-width: none; justify-content: flex-end; }
+.MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform i { flex: 0 0 2px; }
 .MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform i { animation: MattermostVoiceMessages-wave 650ms ease-in-out infinite alternate; }
 .MattermostVoiceMessages-recorder.is-recording .MattermostVoiceMessages-waveform.has-live-levels i {
   animation: none; transition: height 90ms ease-out;
@@ -60,7 +57,11 @@
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-stopButton { background: #e65362; }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-stopButton:hover { background: #c83e4d; }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-sendButton:hover { background: var(--button-bg-hover, #145dbd); }
-.MattermostVoiceMessages-recorder .MattermostVoiceMessages-messagePlayer { flex: 0 1 420px; width: 420px; min-width: 0; max-width: 420px; }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-messagePlayer {
+  flex: 1 1 auto; width: auto; min-width: 0; min-height: 36px; padding: 0; background: transparent;
+}
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-messageWaveform { justify-content: space-between; }
+.MattermostVoiceMessages-recorder .MattermostVoiceMessages-messageWaveform i:not(.MattermostVoiceMessages-staticProgress) { max-width: 4px; }
 .MattermostVoiceMessages-sending { display: inline-flex; align-items: center; justify-content: center; margin-left: auto; }
 .MattermostVoiceMessages-progressIndicator {
   display: block; width: 20px; height: 20px; box-sizing: border-box; border: 2px solid color-mix(in srgb, var(--center-channel-color, #222) 20%, transparent);
@@ -70,7 +71,8 @@
 @media (prefers-reduced-motion: reduce) {
   .MattermostVoiceMessages-progressIndicator { animation-duration: 1.8s; }
 }
-.MattermostVoiceMessages-error { display: flex; flex-basis: 100%; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; color: var(--error-text, #c62828); }
+.MattermostVoiceMessages-error { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; color: var(--error-text, #c62828); font-size: 13px; }
+.MattermostVoiceMessages-error span { flex: 1 1 240px; }
 .MattermostVoiceMessages-recorder .MattermostVoiceMessages-retryButton {
   border-color: var(--button-bg, #166de0); background: var(--button-bg, #166de0); color: var(--button-color, #fff);
 }
@@ -97,10 +99,11 @@
   min-height: 0; border: 0; background: transparent; color: inherit; cursor: pointer; font: inherit; text-decoration: none;
 }
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton {
-  width: 30px; height: 30px; padding: 0; border-radius: 50%; font-size: 14px;
+  width: 30px; height: 30px; padding: 0; border-radius: var(--button-border-radius, 4px); font-size: 14px;
 }
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton {
-  padding: 4px; border-radius: 4px; font-size: 12px;
+  min-width: 32px; padding: 4px; border-radius: var(--button-border-radius, 4px); font-size: 12px; font-weight: 600;
+  background: color-mix(in srgb, var(--center-channel-color, #222) 8%, transparent);
 }
 .MattermostVoiceMessages-volumeControl {
   position: relative; display: inline-flex; flex: 0 0 auto; align-items: center;
@@ -151,14 +154,23 @@
 }
 .MattermostVoiceMessages-volumeValue { min-width: 38px; text-align: right; }
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton:hover,
-.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton:hover,
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumeButton:hover,
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumeMuteButton:hover,
 .MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-volumeValue:hover {
   background: color-mix(in srgb, var(--center-channel-color, #222) 10%, transparent);
 }
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-speedButton:hover {
+  background: color-mix(in srgb, var(--center-channel-color, #222) 16%, transparent);
+}
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton.is-unplayed {
+  background: var(--button-bg, #166de0); color: var(--button-color, #fff);
+}
+.MattermostVoiceMessages-messagePlayer .MattermostVoiceMessages-playButton.is-played {
+  background: color-mix(in srgb, var(--center-channel-color, #222) 64%, var(--center-channel-bg, #fff));
+  color: var(--center-channel-bg, #fff);
+}
 .MattermostVoiceMessages-messageWaveform {
-  flex: 1 1 auto; width: auto; max-width: none; height: 32px; gap: 2px;
+  flex: 1 1 auto; width: auto; max-width: none; height: 32px; justify-content: flex-start; gap: 2px;
   cursor: pointer; touch-action: none; user-select: none;
 }
 .MattermostVoiceMessages-messageWaveform i {

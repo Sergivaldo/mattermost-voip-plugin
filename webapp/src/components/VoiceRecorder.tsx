@@ -13,7 +13,7 @@ interface Props {
   onSent: () => void;
 }
 
-const recordingBars = 36;
+const recordingBars = 240;
 const nearLimitSeconds = 30;
 
 function applyLiveLevels(container: HTMLElement | null, levels: number[]): void {
@@ -43,7 +43,7 @@ const RecordingTimer = React.memo((): JSX.Element => {
   const remaining = Math.max(0, maxRecordingSeconds - elapsed);
   return <span className="MattermostVoiceMessages-timerGroup">
     <time className="MattermostVoiceMessages-timer">{formatTime(elapsed)}</time>
-    <span className={`MattermostVoiceMessages-timerLimit${remaining <= nearLimitSeconds ? ' is-near-limit' : ''}`}>/ {formatTime(maxRecordingSeconds)}</span>
+    {remaining <= nearLimitSeconds && <span className="MattermostVoiceMessages-timerLimit">/ {formatTime(maxRecordingSeconds)}</span>}
   </span>;
 });
 
@@ -113,16 +113,12 @@ export default function VoiceRecorder({channelId, rootId, onCancel, onSent}: Pro
     </div>;
   }
 
-  function onPreview(): JSX.Element {
-    if (error) {
-      return <div className="MattermostVoiceMessages-recorderControls">
-        {previewURL && blob && <VoiceAudioPlayer src={previewURL} audioBlob={blob} ariaLabel="Prévia da mensagem de voz" />}
-      </div>;
-    }
+  function onPreview(): JSX.Element | null {
+    if (error && !blob) return null;
     return <div className="MattermostVoiceMessages-recorderControls">
-      <DeleteRecordingButton onClick={onCancel} />
-      {previewURL && blob && <VoiceAudioPlayer src={previewURL} audioBlob={blob} ariaLabel="Prévia da mensagem de voz" />}
-      <SendAudioButton onClick={() => void controller.current?.send()} disabled={!blob} />
+      {!error && <DeleteRecordingButton onClick={onCancel} />}
+      {previewURL && blob && <VoiceAudioPlayer src={previewURL} audioBlob={blob} ariaLabel="Prévia da mensagem de voz" compact={true} />}
+      {!error && <SendAudioButton onClick={() => void controller.current?.send()} disabled={!blob} />}
     </div>;
   }
 
@@ -133,7 +129,7 @@ export default function VoiceRecorder({channelId, rootId, onCancel, onSent}: Pro
     </div>;
   }
 
-  const statusView: Record<RecorderState['status'], () => JSX.Element> = {
+  const statusView: Record<RecorderState['status'], () => JSX.Element | null> = {
     starting: onStarting,
     recording: onRecording,
     preview: onPreview,

@@ -21,7 +21,19 @@ function clampVolumePercent(value: number): number {
   return Math.max(0, Math.min(maxVolumePercent, Math.round(value)));
 }
 
-export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDuration, storedWaveform}: {src: string; ariaLabel: string; audioBlob?: Blob; storedDuration?: number; storedWaveform?: number[]}): JSX.Element {
+interface Props {
+  src: string;
+  ariaLabel: string;
+  audioBlob?: Blob;
+  storedDuration?: number;
+  storedWaveform?: number[];
+  /** Shows only play, progress and speed. */
+  compact?: boolean;
+  played?: boolean;
+  onPlayed?: () => void;
+}
+
+export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDuration, storedWaveform, compact, played, onPlayed}: Props): JSX.Element {
   const audio = useRef<HTMLAudioElement>(null);
   const audioGainGraph = useRef<AudioGainGraph | null>(null);
   const progressBar = useRef<HTMLDivElement>(null);
@@ -194,18 +206,19 @@ export default function VoiceAudioPlayer({src, ariaLabel, audioBlob, storedDurat
         onDurationChange={(event) => updateDuration(event.currentTarget.duration)}
         onTimeUpdate={(event) => syncProgress(event.currentTarget.currentTime)}
         onPlay={(event) => { controller.current?.onPlay(event.currentTarget); setPlaying(true); }}
+        onPlaying={onPlayed}
         onPause={(event) => { controller.current?.onPause(event.currentTarget); setPlaying(false); }}
-        onEnded={(event) => { controller.current?.onPause(event.currentTarget); setPlaying(false); }} />
-      <PlayAudioButton playing={playing} onClick={togglePlayback} />
+        onEnded={(event) => { controller.current?.onPause(event.currentTarget); setPlaying(false); seek(0); }} />
+      <PlayAudioButton playing={playing} played={played} onClick={togglePlayback} />
       {loading && <ProgressIndicator label="Carregando áudio" />}
       {error && <span className="MattermostVoiceMessages-playerError" role="alert">Não foi possível reproduzir o áudio. Tente novamente.</span>}
       <VoicePlayerProgressBar ref={progressBar} duration={duration} ariaValueNow={timeLabel ?? 0} waveformHeights={waveformHeights} onSeek={seek} onSeekBy={seekBy} />
       <time className="MattermostVoiceMessages-audioTime">{formatTime(timeLabel ?? duration)}</time>
-      <VoicePlayerVolumeControl volumePercent={volumePercent} onChange={(next) => setVolumePercent(clampVolumePercent(next))} />
+      {!compact && <VoicePlayerVolumeControl volumePercent={volumePercent} onChange={(next) => setVolumePercent(clampVolumePercent(next))} />}
       <button className="MattermostVoiceMessages-speedButton" type="button" onClick={changeSpeed} aria-label={`Velocidade ${speed}x`}>{speed}x</button>
-      <a className="MattermostVoiceMessages-downloadButton" href={src} download aria-label="Baixar áudio" title="Baixar áudio">
+      {!compact && <a className="MattermostVoiceMessages-downloadButton" href={src} download aria-label="Baixar áudio" title="Baixar áudio">
         <DownloadIcon />
-      </a>
+      </a>}
     </div>
   );
 }

@@ -11,7 +11,10 @@ export interface PluginRegistry {
 }
 
 export interface MattermostState {
-  entities?: {general?: {config?: {SiteURL?: string}}};
+  entities?: {
+    general?: {config?: {SiteURL?: string}};
+    users?: {currentUserId?: string};
+  };
   views?: {rhs?: {selectedPostId?: string}};
 }
 

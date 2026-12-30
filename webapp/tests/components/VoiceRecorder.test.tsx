@@ -317,6 +317,7 @@ describe('VoiceAttachmentRecorder flow', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('Falha de rede');
+    expect(alert.previousElementSibling?.classList.contains('MattermostVoiceMessages-recorderControls')).toBe(true);
     expect(screen.getByLabelText('Prévia da mensagem de voz')).toBeTruthy();
     expect(screen.getByRole('button', {name: 'Tentar enviar novamente'})).toBeTruthy();
     expect(screen.getByRole('button', {name: 'Tentar enviar novamente'}).className).toContain('retryButton');
@@ -357,24 +358,24 @@ describe('VoiceAttachmentRecorder flow', () => {
     expect(screen.queryByRole('button', {name: 'Enviar áudio'})).toBeNull();
   });
 
-  it('keeps recorder controls grouped and the recording and preview rows the same height', async () => {
+  it('keeps the delete button first and the main action last while recording and in the preview', async () => {
     const {container} = render(<ChannelComposer />);
     await startFromMicrophone();
     const controls = container.querySelector('.MattermostVoiceMessages-recorderControls') as HTMLElement;
     expect(controls.querySelector('.MattermostVoiceMessages-deleteButton')).toBeTruthy();
     expect(controls.querySelector('.MattermostVoiceMessages-stopButton')).toBeTruthy();
-    expect(controls.classList.contains('MattermostVoiceMessages-recorderControls')).toBe(true);
+    expect(controls.firstElementChild?.classList.contains('MattermostVoiceMessages-deleteButton')).toBe(true);
+    expect(controls.lastElementChild?.classList.contains('MattermostVoiceMessages-stopButton')).toBe(true);
 
     fireEvent.click(screen.getByRole('button', {name: 'Parar gravação'}));
     await screen.findByLabelText('Prévia da mensagem de voz');
     const previewControls = container.querySelector('.MattermostVoiceMessages-recorderControls') as HTMLElement;
-    expect(previewControls.querySelector('.MattermostVoiceMessages-deleteButton')).toBeTruthy();
-    expect(previewControls.querySelector('.MattermostVoiceMessages-sendButton')).toBeTruthy();
+    expect(previewControls.firstElementChild?.classList.contains('MattermostVoiceMessages-deleteButton')).toBe(true);
+    expect(previewControls.lastElementChild?.classList.contains('MattermostVoiceMessages-sendButton')).toBe(true);
+    expect(previewControls.querySelector('.MattermostVoiceMessages-volumeControl, .MattermostVoiceMessages-downloadButton')).toBeNull();
 
     const styles = readFileSync('src/styles/voice-message.css', 'utf8');
-    expect(styles).toMatch(/\.MattermostVoiceMessages-recorderControls\s*\{[^}]*margin-left:\s*auto/s);
-    expect(styles).toMatch(/\.MattermostVoiceMessages-recorder\.is-recording,[\s\S]*?height:\s*44px/);
-    expect(styles).toMatch(/\.MattermostVoiceMessages-recorder\.is-preview\s*\{[^}]*height:\s*44px/s);
+    expect(styles).toMatch(/\.MattermostVoiceMessages-recorderControls\s*\{[^}]*height:\s*36px/s);
     expect(styles).toMatch(/\.MattermostVoiceMessages-waveform\s+i\s*\{[^}]*max-width:\s*2px;[^}]*border-radius:\s*0/s);
     expect(styles).not.toContain('!important');
   });
@@ -411,7 +412,7 @@ describe('VoiceAttachmentRecorder flow', () => {
     expect(metadata.waveform).toHaveLength(48);
   });
 
-  it('shows the max recording limit, warns near the end, and updates live waveform bars from microphone levels', async () => {
+  it('shows the max recording limit only near the end and updates live waveform bars from microphone levels', async () => {
     vi.useFakeTimers();
     let sampleCall = 0;
     vi.stubGlobal('AudioContext', class {
@@ -430,19 +431,17 @@ describe('VoiceAttachmentRecorder flow', () => {
     act(() => { openVoiceRecorder({}); });
     await act(async () => { await Promise.resolve(); });
 
-    const limit = container.querySelector('.MattermostVoiceMessages-timerLimit') as HTMLElement;
-    expect(limit.textContent).toBe('/ 05:00');
-    expect(limit.classList.contains('is-near-limit')).toBe(false);
+    expect(container.querySelector('.MattermostVoiceMessages-timerLimit')).toBeNull();
 
     await act(async () => { await vi.advanceTimersByTimeAsync(150); });
     const waveform = container.querySelector('.MattermostVoiceMessages-waveform') as HTMLElement;
     expect(waveform.classList.contains('has-live-levels')).toBe(true);
     const bars = waveform.querySelectorAll('i');
-    expect((bars[35] as HTMLElement).style.getPropertyValue('--bar-height')).toBe('28px');
+    expect((bars[bars.length - 1] as HTMLElement).style.getPropertyValue('--bar-height')).toBe('28px');
 
     vi.setSystemTime(Date.now() + (maxRecordingSeconds - 20) * 1000);
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
-    expect(container.querySelector('.MattermostVoiceMessages-timerLimit')?.classList.contains('is-near-limit')).toBe(true);
+    expect(container.querySelector('.MattermostVoiceMessages-timerLimit')?.textContent).toBe('/ 05:00');
   });
 
   it('falls back to default audio constraints when voice constraints are rejected', async () => {

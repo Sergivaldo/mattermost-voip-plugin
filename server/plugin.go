@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
 	"slices"
 	"strings"
@@ -21,21 +22,47 @@ type Plugin struct {
 }
 
 // OnActivate removes the locks left without expiration by versions before 1.2.0.
-// The plugin stores nothing else in the KV store.
 func (p *Plugin) OnActivate() error {
-	if appErr := p.API.KVDeleteAll(); appErr != nil {
-		p.API.LogWarn("failed to remove old voice file locks", "error", appErr.Error())
+	const keysPerPage = 1000
+	var locks []string
+	for page := 0; ; page++ {
+		keys, appErr := p.API.KVList(page, keysPerPage)
+		if appErr != nil {
+			p.API.LogWarn("failed to list old voice file locks", "error", appErr.Error())
+			return nil
+		}
+		for _, key := range keys {
+			if strings.HasPrefix(key, voiceFileLockPrefix) {
+				locks = append(locks, key)
+			}
+		}
+		if len(keys) < keysPerPage {
+			break
+		}
+	}
+	for _, key := range locks {
+		if appErr := p.API.KVDelete(key); appErr != nil {
+			p.API.LogWarn("failed to remove an old voice file lock", "error", appErr.Error())
+		}
 	}
 	return nil
 }
 
+type voiceHandler func(w http.ResponseWriter, r *http.Request, userID string)
+
 func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/voice-posts" {
+	routes := map[string]map[string]voiceHandler{
+		"/voice-posts": {http.MethodPost: p.handleCreateVoicePost},
+		"/voice-marks": {http.MethodGet: p.handleGetVoiceMarks, http.MethodPut: p.handleSaveVoiceMarks},
+	}
+	methods, found := routes[r.URL.Path]
+	if !found {
 		http.NotFound(w, r)
 		return
 	}
-	if r.Method != http.MethodPost {
-		w.Header().Set("Allow", http.MethodPost)
+	handle, allowed := methods[r.Method]
+	if !allowed {
+		w.Header().Set("Allow", strings.Join(slices.Sorted(maps.Keys(methods)), ", "))
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
@@ -49,12 +76,12 @@ func (p *Plugin) ServeHTTP(_ *plugin.Context, w http.ResponseWriter, r *http.Req
 		http.Error(w, "CSRF check failed", http.StatusForbidden)
 		return
 	}
-	p.handleCreateVoicePost(w, r, userID)
+	handle(w, r, userID)
 }
 
 func (p *Plugin) handleCreateVoicePost(w http.ResponseWriter, r *http.Request, userID string) {
-	input, err := decodeCreateVoicePostRequest(w, r)
-	if err != nil {
+	var input createVoicePostRequest
+	if err := decodeRequest(w, r, &input); err != nil {
 		http.Error(w, "invalid request body", http.StatusBadRequest)
 		return
 	}
@@ -69,8 +96,13 @@ func (p *Plugin) handleCreateVoicePost(w http.ResponseWriter, r *http.Request, u
 	if created {
 		w.WriteHeader(http.StatusCreated)
 	}
-	if err := json.NewEncoder(w).Encode(post); err != nil {
-		p.API.LogWarn("failed to encode voice post response", "error", err.Error())
+	p.writeJSON(w, post)
+}
+
+func (p *Plugin) writeJSON(w http.ResponseWriter, value any) {
+	w.Header().Set("Content-Type", "application/json")
+	if err := json.NewEncoder(w).Encode(value); err != nil {
+		p.API.LogWarn("failed to encode response", "error", err.Error())
 	}
 }
 
@@ -148,19 +180,18 @@ func hasValidRequestOriginHeader(r *http.Request) bool {
 	return strings.HasPrefix(auth, "bearer ")
 }
 
-func decodeCreateVoicePostRequest(w http.ResponseWriter, r *http.Request) (createVoicePostRequest, error) {
+func decodeRequest(w http.ResponseWriter, r *http.Request, input any) error {
 	r.Body = http.MaxBytesReader(w, r.Body, maxVoiceBodyBytes)
 	defer r.Body.Close()
 
-	var input createVoicePostRequest
 	decoder := json.NewDecoder(r.Body)
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&input); err != nil {
-		return input, err
+	if err := decoder.Decode(input); err != nil {
+		return err
 	}
 	var trailing interface{}
 	if err := decoder.Decode(&trailing); !errors.Is(err, io.EOF) {
-		return input, errors.New("unexpected trailing request body")
+		return errors.New("unexpected trailing request body")
 	}
-	return input, nil
+	return nil
 }

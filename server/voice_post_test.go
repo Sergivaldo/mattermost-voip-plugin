@@ -189,7 +189,7 @@ func TestMessageWillBeUpdated(t *testing.T) {
 	p := newTestPlugin(&stubAPI{})
 
 	t.Run("keeps the audio and accepts the new text", func(t *testing.T) {
-		newPost := &model.Post{Type: voicePostType, Message: "text", FileIds: []string{"file-1"}, Props: model.StringInterface{"voice_file_id": "other", "voice_waveform": []any{}}}
+		newPost := &model.Post{Type: voicePostType, Message: "text", FileIds: []string{"file-1"}, Props: model.StringInterface{"voice_file_id": "other"}}
 		post, reason := p.MessageWillBeUpdated(nil, newPost, oldPost)
 		if reason != "" || post.Message != "text" || post.GetProp("voice_file_id") != "file-1" || post.GetProp("voice_duration") != 5.0 || post.GetProp("voice_waveform") != nil {
 			t.Fatalf("reason = %q, post = %v", reason, post)

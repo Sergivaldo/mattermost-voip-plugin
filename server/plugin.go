@@ -74,48 +74,67 @@ func (p *Plugin) handleCreateVoicePost(w http.ResponseWriter, r *http.Request, u
 	}
 }
 
-// MessageWillBePosted applies the voice post rules to every new voice post, since the
-// Mattermost API also accepts them without going through this plugin's endpoint.
+// MessageWillBePosted applies the voice rules to every new post, since the Mattermost API
+// also accepts voice posts and quotes without going through this plugin's endpoint.
 func (p *Plugin) MessageWillBePosted(_ *plugin.Context, post *model.Post) (*model.Post, string) {
 	// Posts synced from another server were already checked there and receive their files later.
-	if post.Type != voicePostType || post.GetRemoteID() != "" {
+	if post.GetRemoteID() != "" {
 		return nil, ""
 	}
-	if len(post.FileIds) != 1 {
-		return nil, "a voice post needs exactly one audio file"
+	isVoicePost := post.Type == voicePostType
+	if isVoicePost {
+		if err := p.prepareVoicePost(post); err != nil {
+			return nil, err.Error()
+		}
 	}
-	audio, err := voiceAudioFromPost(post)
-	if err != nil {
-		return nil, err.Error()
+	// The quoted audio may have been deleted meanwhile, which is no reason to lose the reply.
+	dropQuote := hasVoiceQuote(post) && !p.isValidVoiceQuote(post)
+	if dropQuote {
+		// Mattermost merges the returned props into the original ones, so they are blanked and not removed.
+		voiceQuote{}.addTo(post)
 	}
-	audio.FileID = post.FileIds[0]
-	if err := audio.validate(); err != nil {
-		return nil, err.Error()
+	if !isVoicePost && !dropQuote {
+		return nil, ""
 	}
-	if _, reqErr := p.getVoiceFile(audio.FileID); reqErr != nil {
-		return nil, reqErr.message
-	}
-	if !p.limiter.allow(post.UserId, time.Now()) {
-		return nil, tooManyVoicePosts
-	}
-
-	post.AddProp(voiceFileIDProp, audio.FileID)
 	return post, ""
 }
 
-// MessageWillBeUpdated keeps the audio of a voice post unchanged when the post is edited.
+func (p *Plugin) prepareVoicePost(post *model.Post) error {
+	if len(post.FileIds) != 1 {
+		return errors.New("a voice post needs exactly one audio file")
+	}
+	audio, err := voiceAudioFromPost(post)
+	if err != nil {
+		return err
+	}
+	audio.FileID = post.FileIds[0]
+	if err := audio.validate(); err != nil {
+		return err
+	}
+	if _, reqErr := p.getVoiceFile(audio.FileID); reqErr != nil {
+		return errors.New(reqErr.message)
+	}
+	if !p.limiter.allow(post.UserId, time.Now()) {
+		return errors.New(tooManyVoicePosts)
+	}
+	post.AddProp(voiceFileIDProp, audio.FileID)
+	return nil
+}
+
+// MessageWillBeUpdated keeps the audio of a voice post and the quote of a reply unchanged on edits.
 func (p *Plugin) MessageWillBeUpdated(_ *plugin.Context, newPost, oldPost *model.Post) (*model.Post, string) {
-	if oldPost.Type != voicePostType {
-		return newPost, ""
+	kept := voiceQuoteProps
+	if oldPost.Type == voicePostType {
+		if !slices.Equal(newPost.FileIds, oldPost.FileIds) {
+			return nil, "the audio of a voice post cannot be changed"
+		}
+		kept = slices.Concat(voiceQuoteProps, voiceProps)
 	}
-	if !slices.Equal(newPost.FileIds, oldPost.FileIds) {
-		return nil, "the audio of a voice post cannot be changed"
-	}
-	for _, name := range voiceProps {
+	for _, name := range kept {
 		if value := oldPost.GetProp(name); value != nil {
 			newPost.AddProp(name, value)
-		} else {
-			newPost.DelProp(name)
+		} else if newPost.GetProp(name) != nil {
+			return nil, "voice data cannot be added to an existing post"
 		}
 	}
 	return newPost, ""

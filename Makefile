@@ -1,5 +1,5 @@
 PLUGIN_ID := junior.sergivaldo.mattermost-voice-messages
-PLUGIN_VERSION := 1.3.0
+PLUGIN_VERSION := 1.4.0
 
 ifeq ($(shell uname -s),Darwin)
 TAR_COMMAND = cd dist && COPYFILE_DISABLE=1 tar --disable-copyfile --exclude=$(PLUGIN_ID)/webapp/main.js -czf $(PLUGIN_ID)-$(PLUGIN_VERSION).tar.gz $(PLUGIN_ID)

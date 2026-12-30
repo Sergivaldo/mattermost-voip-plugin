@@ -1,5 +1,10 @@
 # Histórico de versões
 
+## 1.4.0
+- Permite responder a um trecho do áudio. Com o áudio parado no ponto desejado, a opção “Responder trecho do áudio”, no menu do player, abre a thread com o tempo citado; na resposta, em texto ou em áudio, clicar no tempo toca o áudio original a partir dali.
+- O player ganha um menu próprio, com responder trecho e baixar áudio. Volume e velocidade continuam à vista.
+- Corrige a onda do player, que quase desaparecia em espaços estreitos, como a thread.
+
 ## 1.3.0
 - Permite pausar e retomar a gravação. O tempo pausado não conta para o limite de 5 minutos, e o microfone fica desligado durante a pausa.
 - Lembra a velocidade e o volume escolhidos em cada aparelho, em todos os players. Silenciar um áudio vale só para ele e não é lembrado.

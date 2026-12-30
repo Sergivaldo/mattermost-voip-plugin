@@ -1,5 +1,16 @@
 # Histórico de versões
 
+## 1.2.0
+- O botão de play fica azul nos áudios ainda não ouvidos e cinza nos já ouvidos. A marcação acontece quando a reprodução começa e vale para o aparelho em uso, com os últimos 500 áudios ouvidos; as próprias mensagens aparecem sempre como ouvidas.
+- O gravador agora ocupa o lugar do campo de mensagem, sem perder o texto já digitado, e a onda usa a largura toda. A lixeira e o botão principal ficam sempre na mesma posição, e o limite de tempo aparece só nos últimos 30 segundos.
+- O erro de envio aparece embaixo do áudio, com os botões de tentar novamente e cancelar, sem ficar cortado.
+- O botão de play passa a ser quadrado, como os demais botões do Mattermost, e a velocidade ganha um fundo de destaque.
+- Áudio não é mais publicado em canal arquivado nem em mensagem direta restrita por equipe, como já acontecia com texto.
+- Posts de voz criados ou editados direto pela API do Mattermost seguem as mesmas regras do plugin: um único arquivo de áudio de até 10 MB, duração compatível com o limite de gravação e áudio que não pode ser trocado por edição.
+- Reenviar um áudio que já tinha sido publicado não mostra mais erro, e enviar um áudio não deixa mais o canal como não lido para quem enviou.
+- Cada pessoa pode enviar até 20 áudios por minuto. As chaves de controle de envio agora expiram, e as antigas são removidas ao ativar o plugin.
+- Atualiza o Go para 1.26.12 e inclui verificação de vulnerabilidades no CI.
+
 ## 1.1.0
 - Áudio gravado em uma thread agora é publicado como resposta nela. O gravador abre somente no campo em que “Mensagem de voz” foi escolhida, e iniciar outra gravação leva a anterior para a prévia.
 - Trocar de canal ou de thread durante a gravação descarta o áudio e libera o microfone.
